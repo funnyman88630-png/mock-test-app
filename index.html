@@ -733,33 +733,54 @@
       window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
     });
 
-    $("retry-btn").addEventListener("click", () => {
-      const index = examSets.findIndex(item => item.id === currentExam?.id);
-      if (index < 0) {
-        alert("यह टेस्ट सूची में नहीं मिला। Home पर जाकर Refresh करें।");
+    $("retry-btn").addEventListener("click", async () => {
+      // Keep a copy of the completed exam. The in-memory exam list may be
+      // unavailable on the result screen even though this exam's questions are cached.
+      const previousExam = currentExam ? { ...currentExam } : null;
+      if (!previousExam || !previousExam.id) {
+        alert("इस परीक्षा की जानकारी नहीं मिली। Home पर जाकर परीक्षा दोबारा खोलें।");
         return;
       }
-      const cached = getQuestionCache(currentExam.id);
-      if (cached) {
-        currentExam = examSets[index];
+
+      const cached = getQuestionCache(previousExam.id);
+      if (cached && Array.isArray(cached.questions) && cached.questions.length) {
+        const listedExam = examSets.find(item => item.id === previousExam.id);
+        currentExam = {
+          ...(listedExam || previousExam),
+          id: previousExam.id,
+          exam: (listedExam && listedExam.exam) || previousExam.exam || "Mock Test",
+          set: (listedExam && listedExam.set) || previousExam.set || "",
+          duration: Number(cached.duration || previousExam.duration || DEFAULT_DURATION_MINUTES)
+        };
         questions = cached.questions;
-        currentExam.duration = Number(cached.duration || currentExam.duration || DEFAULT_DURATION_MINUTES);
         selectedAnswers = {};
         currentIndex = 0;
         submitted = false;
         answerKeys = getAnswerCache(currentExam.id) || [];
         clearActiveTestState();
         $("quiz-title").textContent = `${currentExam.exam}${currentExam.set ? " — " + currentExam.set : ""}`;
-        $("quiz-subtitle").textContent = "बिना नाम के टेस्ट · सेव किए गए प्रश्न";
+        $("quiz-subtitle").textContent = "बिना नाम के टेस्ट · दोबारा प्रयास";
         showOnly("quiz-screen");
         $("timer-wrap").classList.remove("hidden");
+        $("next-btn").disabled = false;
         startTimer(currentExam.duration * 60);
         renderQuestion();
         saveActiveTestState();
         activeTestSaveTimer = setInterval(saveActiveTestState, 3000);
-      } else {
-        startTest(index);
+        return;
       }
+
+      // If no local question cache exists, refresh the exam list before fetching.
+      let index = examSets.findIndex(item => item.id === previousExam.id);
+      if (index < 0) {
+        await loadExamSets(true);
+        index = examSets.findIndex(item => item.id === previousExam.id);
+      }
+      if (index < 0) {
+        alert("यह टेस्ट सूची में नहीं मिला। इंटरनेट चालू करके Home से Refresh करें।");
+        return;
+      }
+      await startTest(index);
     });
 
     $("restart-btn").addEventListener("click", () => {
