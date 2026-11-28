@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <title>Free Test Education | Online Mock Test</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['\\(', '\\)'], ['$', '$']], displayMath: [['\\[', '\\]']] },
+      options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    .option-card:has(input:checked) { border-color:#2563eb; background:#eff6ff; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .question-structured { white-space: pre-wrap; }
+    .matching-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.5rem; }
+    .matching-cell { min-width:0; border:1px solid #e2e8f0; border-radius:.65rem; padding:.65rem; background:#f8fafc; overflow-wrap:anywhere; white-space:pre-wrap; }
+    .matching-head { font-weight:800; color:#1e40af; background:#eff6ff; }
+    .statement-item { border:1px solid #e2e8f0; border-radius:.65rem; padding:.7rem; background:#f8fafc; white-space:pre-wrap; }
+    @media (max-width:480px) { .matching-grid { gap:.35rem; } .matching-cell { padding:.5rem; font-size:.9rem; } }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+  <main class="mx-auto max-w-3xl p-3 sm:p-6">
+    <header id="app-header" class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm">
+      <div>
+        <h1 class="text-xl font-extrabold">Free Test Education</h1>
+        <p class="text-xs text-slate-500">Free Online Mock Test</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="https://whatsapp.com/channel/0029VbDhZFYHVvTf3SwpJI1E"
+           target="_blank" rel="noopener noreferrer"
+           class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700">
+          📢 Join WhatsApp
+        </a>
+
+      </div>
+    </header>
+
+    <section id="home-screen" class="relative rounded-2xl bg-white p-5 shadow-sm sm:p-7">
+<div class="mb-6 text-center pr-20 sm:pr-24">
+        <h2 class="text-2xl font-extrabold">अपना Mock Test चुनें</h2>
+        <p class="mt-1 text-sm text-slate-500">Exam चुनें और उसके अंदर अपना Set शुरू करें।</p>
+      </div>
+<div class="mb-3 flex items-center justify-between gap-2">
+        <h3 class="font-bold">उपलब्ध Mock Tests</h3>
+        <button id="refresh-btn" class="text-sm font-semibold text-blue-600">↻ Refresh</button>
+      </div>
+      <div id="exam-list" class="space-y-3">
+        <p class="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">Firebase से परीक्षा लोड हो रही हैं...</p>
+      </div>
+      <p id="home-error" class="mt-3 hidden text-sm text-red-600"></p>
+    </section>
+
+    <section id="quiz-screen" class="hidden space-y-4">
+      <div class="rounded-xl bg-white p-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p id="quiz-title" class="font-bold"></p>
+            <p id="quiz-subtitle" class="text-xs text-slate-500"></p>
+          </div>
+          <div class="flex items-center gap-2">
+            <p id="progress-label" class="text-sm font-bold text-blue-700"></p>
+            <div id="timer-wrap" class="hidden rounded-lg bg-red-50 px-3 py-2 text-sm font-bold text-red-600">
+              <span id="timer">10:00</span>
+            </div>
+          </div>
+        </div>
+        <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+          <div id="progress-bar" class="h-full rounded-full bg-blue-600" style="width:0%"></div>
+        </div>
+      </div>
+
+      <div id="question-card" class="rounded-2xl bg-white p-5 shadow-sm sm:p-7"></div>
+
+      <div class="flex items-center justify-between gap-3">
+        <button id="prev-btn" class="rounded-xl bg-slate-200 px-5 py-3 font-semibold hover:bg-slate-300">← Previous</button>
+        <button id="next-btn" class="rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-700">Next →</button>
+      </div>
+      <p class="text-center text-xs text-slate-500">आपके चुने हुए उत्तर इसी डिवाइस पर टेस्ट के दौरान रखे जाते हैं।</p>
+    </section>
+
+    <section id="result-screen" class="hidden rounded-2xl bg-white p-5 shadow-sm sm:p-7">
+      <div class="text-center">
+        <div class="text-4xl">🎉</div>
+        <h2 class="mt-2 text-2xl font-extrabold">Test पूरा हुआ!</h2>
+        <p id="result-student" class="mt-1 text-sm text-slate-500"></p>
+        <div id="score-card" class="my-5 rounded-2xl bg-blue-50 p-5 text-3xl font-extrabold text-blue-700"></div>
+        <p id="rank-line" class="mb-5 text-sm font-semibold text-slate-700"></p>
+        <div class="flex flex-col justify-center gap-3 sm:flex-row">
+          <button id="share-btn" class="rounded-xl bg-green-600 px-5 py-3 font-bold text-white hover:bg-green-700">📱 WhatsApp पर Score शेयर करें</button>
+        </div>
+      </div>
+      <div class="mt-7">
+        <h3 class="mb-3 text-lg font-bold">उत्तर और Explanation</h3>
+        <div id="answer-review" class="space-y-3"></div>
+      </div>
+      <button id="retry-btn" class="mt-6 w-full rounded-xl bg-blue-600 px-5 py-3 font-bold text-white hover:bg-blue-700">↻ Retry Test</button>
+      <button id="restart-btn" class="mt-3 w-full rounded-xl bg-slate-800 px-5 py-3 font-bold text-white hover:bg-slate-900">← वापस परीक्षा सूची पर जाएँ</button>
+    </section>
+
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import {
+      getFirestore, collection, getDocs, doc, getDoc
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    // यह वही Firebase project config है जो आपने अपने पुराने HTML में दिया था।
+    const firebaseConfig = {
+      apiKey: "AIzaSyDIEzprswjJWU6ZqMHFkxNV27vZb1pyn7U",
+      authDomain: "online-mock-test-45bc0.firebaseapp.com",
+      projectId: "online-mock-test-45bc0",
+      storageBucket: "online-mock-test-45bc0.appspot.com",
+      messagingSenderId: "920402481093",
+      appId: "1:920402481093:web:6060437a9da681829245ac"
+    };
+
+    const WHATSAPP_CHANNEL = "https://whatsapp.com/channel/0029VbDhZFYHVvTf3SwpJI1E";
+    const DEFAULT_DURATION_MINUTES = 10;
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const $ = (id) => document.getElementById(id);
+    let examSets = [];
+    let questions = [];
+    let answerKeys = [];
+    let selectedAnswers = {};
+    let currentIndex = 0;
+    let currentExam = null;
+    const studentName = "अतिथि";
+    let timerInterval = null;
+    let secondsLeft = 0;
+    let submitted = false;
+    let finalScore = 0;
+    let rankNumber = null;
+    const HISTORY_PREFIX = "FTE_TEST_HISTORY_V1_";
+
+    function historyStorageKey(examId) { return HISTORY_PREFIX + String(examId || ""); }
+
+    function getTestHistory(examId) {
+      try {
+        const value = JSON.parse(localStorage.getItem(historyStorageKey(examId)) || "[]");
+        return Array.isArray(value) ? value : [];
+      } catch (error) { console.warn("Local history read error:", error); return []; }
+    }
+
+    function saveTestHistory(result) {
+      const attempts = getTestHistory(result.examId);
+      attempts.push(result);
+      try {
+        localStorage.setItem(historyStorageKey(result.examId), JSON.stringify(attempts));
+        return true;
+      } catch (error) {
+        console.warn("Local history save error:", error);
+        alert("फोन के browser storage में जगह उपलब्ध नहीं है। Result अभी स्क्रीन पर दिखेगा, लेकिन हिस्ट्री सेव नहीं हो सकी।");
+        return false;
+      }
+    }
+
+    function showSavedResult(examId) {
+      const attempts = getTestHistory(examId);
+      const result = attempts[attempts.length - 1];
+      if (!result) return alert("इस टेस्ट का कोई पुराना Result नहीं मिला।");
+      currentExam = { id: result.examId, exam: result.exam, set: result.set };
+      questions = result.questions || [];
+      answerKeys = result.answerKeys || [];
+      selectedAnswers = result.selectedAnswers || {};
+      finalScore = Number(result.score || 0);
+      rankNumber = null;
+      renderResult(true);
+    }
+
+    function showOnly(screenId) {
+      ["home-screen", "quiz-screen", "result-screen"].forEach(id => $(id).classList.add("hidden"));
+      $(screenId).classList.remove("hidden");
+      $("app-header").classList.toggle("hidden", screenId !== "home-screen");
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, ch => ({
+        "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+      }[ch]));
+    }
+
+    function parseJsonField(value, fieldName) {
+      if (Array.isArray(value)) return value;
+      if (typeof value === "string") {
+        try {
+          const parsed = JSON.parse(value);
+          if (Array.isArray(parsed)) return parsed;
+        } catch (_) {}
+      }
+      throw new Error(`${fieldName} का डेटा सही JSON Array नहीं है।`);
+    }
+
+    function optionLetter(index) {
+      return ["A", "B", "C", "D", "E"][index] || String(index + 1);
+    }
+
+    function normalizeAnswer(answer, options) {
+      const raw = String(answer ?? "").trim();
+      if (!raw) return "";
+      const upper = raw.toUpperCase();
+      if (/^[A-E]$/.test(upper)) return upper;
+      if (/^[1-5]$/.test(raw)) return optionLetter(Number(raw) - 1);
+      const found = options.findIndex(opt => String(opt).trim().toLowerCase() === raw.toLowerCase());
+      return found >= 0 ? optionLetter(found) : upper;
+    }
+
+    // Sheet में सीधे paste किए गए सामान्य Matching, Statement और Assertion/Reason formats को सजाकर दिखाता है।
+    function renderQuestionText(rawQuestion) {
+      const raw = String(rawQuestion ?? '').replace(/\r\n?/g, '\n').trim();
+      const escaped = escapeHTML(raw);
+
+      // Matching: A. text (1. text), A- text (i. text), 1. text (A. text)
+      // और इनके comma-separated variants.
+      const matchingHint = /(?:सूची\s*(?:[-–]?\s*[I1]|I|II)?|सुमेलित|मिलान\s*कीजिए|मिलाइए|मिलान\s*करें)/i.test(raw);
+      if (matchingHint) {
+        const colonPos = raw.search(/[:：]/);
+        const searchFrom = colonPos >= 0 ? colonPos + 1 : 0;
+        const firstItem = raw.slice(searchFrom).match(/\s*(?:[A-D]|[1-4])\s*[.)-]\s*/i);
+        const itemStart = /(?:^|,\s*)(?:[A-D]|[1-4])\s*[.)-]\s*/g;
+        const starts = [...raw.slice(searchFrom).matchAll(itemStart)];
+        if (firstItem && starts.length >= 2) {
+          const firstPos = searchFrom + firstItem.index + firstItem[0].search(/(?:[A-D]|[1-4])\s*[.)-]/i);
+          const intro = raw.slice(0, firstPos).replace(/[,:：\s]+$/, '').trim();
+          const body = raw.slice(firstPos).trim();
+          const chunks = body.split(/,\s*(?=(?:[A-D]|[1-4])\s*[.)-]\s*)/);
+          const left = [], right = [];
+          const label = '(?:[A-D]|[1-4])';
+          const rightLabel = '(?:[A-D]|[1-4]|iv|iii|ii|i|v)';
+          const pairRe = new RegExp('^(' + label + ')\\s*[.)-]\\s*([\\s\\S]*?)\\s*\\(\\s*(' + rightLabel + ')\\s*[.)-]\\s*([\\s\\S]*?)\\s*\\)$', 'i');
+          for (const part of chunks) {
+            const m = part.trim().match(pairRe);
+            if (!m) { left.length = 0; right.length = 0; break; }
+            left.push(`<div class="matching-cell"><b>${escapeHTML(m[1])}.</b> ${escapeHTML(m[2].trim())}</div>`);
+            right.push(`<div class="matching-cell"><b>${escapeHTML(m[3])}.</b> ${escapeHTML(m[4].trim())}</div>`);
+          }
+          if (left.length >= 2 && left.length === right.length) {
+            return `${intro ? `<p class="mb-3 question-structured">${escapeHTML(intro)}</p>` : ''}
+              <div class="matching-grid"><div class="matching-cell matching-head">सूची-I</div><div class="matching-cell matching-head">सूची-II</div>
+              ${left.map((cell, i) => cell + right[i]).join('')}</div>`;
+          }
+        }
+      }
+
+      // Assertion–Reason: optional introductory text + कथन (A) + कारण (R).
+      const aPos = raw.search(/कथन\s*\(A\)\s*[:：-]/i);
+      const rMatch = /कारण\s*\(R\)\s*[:：-]/i;
+      if (aPos >= 0) {
+        const afterA = raw.slice(aPos).match(/कथन\s*\(A\)\s*[:：-]/i);
+        const rPosRel = raw.slice(aPos + (afterA ? afterA[0].length : 0)).search(rMatch);
+        if (rPosRel >= 0) {
+          const aStart = aPos + afterA[0].length;
+          const rPos = aStart + rPosRel;
+          const rHead = raw.slice(rPos).match(rMatch)[0];
+          const intro = raw.slice(0, aPos).trim();
+          const aText = raw.slice(aStart, rPos).trim();
+          const rText = raw.slice(rPos + rHead.length).trim();
+          return `${intro ? `<p class="mb-3 question-structured">${escapeHTML(intro)}</p>` : ''}
+            <div class="space-y-2">
+              <div class="rounded-lg border border-blue-200 bg-blue-50 p-3"><b>कथन (A)</b><p class="mt-1 question-structured">${escapeHTML(aText)}</p></div>
+              <div class="rounded-lg border border-amber-200 bg-amber-50 p-3"><b>कारण (R)</b><p class="mt-1 question-structured">${escapeHTML(rText)}</p></div>
+            </div>`;
+        }
+      }
+
+      // Statement lists: (1), (2), (i), (ii), and plain 1- / 2- / 1. / 2.
+      const statementHint = /कथन|स्थलों\s*पर\s*विचार|तत्वों\s*में\s*से|निम्नलिखित\s*(?:स्थलों|तत्वों|बिंदुओं)|statements/i.test(raw);
+      if (statementHint) {
+        const markerRe = /\(\s*(?:\d{1,2}|iv|iii|ii|i|v)\s*\)|(?:^|[\s:])([1-9])\s*[-.)]\s+/gim;
+        const marks = [...raw.matchAll(markerRe)];
+        if (marks.length >= 2) {
+          const first = marks[0].index + (marks[0][0].match(/^\s/) ? marks[0][0].search(/\S/) : 0);
+          const intro = raw.slice(0, first).replace(/[:：\s]+$/, '').trim();
+          const body = raw.slice(first);
+          const chunks = body.split(/(?=\(\s*(?:\d{1,2}|iv|iii|ii|i|v)\s*\)|(?:^|[\s:])[1-9]\s*[-.)]\s+)/im).filter(x => x.trim());
+          if (chunks.length >= 2) {
+            return `${intro ? `<p class="mb-3 question-structured">${escapeHTML(intro)}</p>` : ''}
+              <div class="space-y-2">${chunks.map(x => `<div class="statement-item">${escapeHTML(x.trim())}</div>`).join('')}</div>`;
+          }
+        }
+      }
+      return `<div class="question-structured">${escaped}</div>`;
+    }
+
+    function optionTextForAnswer(answer, options) {
+      return /^[A-E]$/.test(answer) ? (options[answer.charCodeAt(0) - 65] || "") : "";
+    }
+
+    function showHomeError(message) {
+      $("home-error").textContent = message;
+      $("home-error").classList.remove("hidden");
+    }
+
+    function renderExamButtons() {
+      const list = $("exam-list");
+      const grouped = new Map();
+      examSets.forEach((item, index) => {
+        const examName = item.exam || "अन्य परीक्षा";
+        if (!grouped.has(examName)) grouped.set(examName, []);
+        grouped.get(examName).push({ ...item, index });
+      });
+
+      list.innerHTML = [...grouped.entries()].map(([examName, sets], groupIndex) => `
+        <article class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <button type="button" data-exam-toggle="${groupIndex}"
+            aria-expanded="${groupIndex === 0 ? "true" : "false"}"
+            class="flex w-full items-center justify-between gap-3 bg-slate-50 p-4 text-left hover:bg-blue-50">
+            <span class="min-w-0">
+              <span class="block font-bold text-slate-800">${escapeHTML(examName)}</span>
+              <span class="mt-1 block text-xs text-slate-500">${sets.length} Set उपलब्ध</span>
+            </span>
+            <span class="text-lg font-bold text-blue-700">${groupIndex === 0 ? "−" : "+"}</span>
+          </button>
+          <div data-exam-panel="${groupIndex}" class="${groupIndex === 0 ? "" : "hidden"} space-y-3 border-t border-slate-100 p-3">
+            ${sets.map(item => `
+              <div class="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center">
+                <div class="min-w-0">
+                  <h4 class="font-semibold">${escapeHTML(item.set || "मुख्य Set")}</h4>
+                  <p class="mt-1 text-xs text-slate-500">${item.questionCount || "प्रश्न"} प्रश्न · ${item.duration} मिनट</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  ${getTestHistory(item.id).length ? `<span class="rounded-lg bg-green-50 px-3 py-2 text-xs font-bold text-green-700">✓ टेस्ट पूरा · ${getTestHistory(item.id).length} प्रयास</span><button data-view-result="${escapeHTML(item.id)}" class="rounded-lg bg-slate-700 px-3 py-2.5 text-xs font-bold text-white">Result देखें</button>` : ""}
+                  <button data-start-index="${item.index}" class="shrink-0 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700">${getTestHistory(item.id).length ? "Retry Test" : "Start Test"}</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </article>
+      `).join("");
+
+      list.querySelectorAll("[data-exam-toggle]").forEach(button => {
+        button.addEventListener("click", () => {
+          const id = button.dataset.examToggle;
+          const panel = list.querySelector(`[data-exam-panel="${id}"]`);
+          const isOpen = !panel.classList.contains("hidden");
+          panel.classList.toggle("hidden", isOpen);
+          button.setAttribute("aria-expanded", String(!isOpen));
+          button.querySelector("span:last-child").textContent = isOpen ? "+" : "−";
+        });
+      });
+
+      list.querySelectorAll("[data-start-index]").forEach(button => {
+        button.addEventListener("click", () => startTest(Number(button.dataset.startIndex)));
+      });
+      list.querySelectorAll("[data-view-result]").forEach(button => {
+        button.addEventListener("click", () => showSavedResult(button.dataset.viewResult));
+      });
+    }
+
+    async function loadExamSets(force = false) {
+      const list = $("exam-list");
+      $("home-error").classList.add("hidden");
+      if (examSets.length && !force) { renderExamButtons(); return; }
+      list.innerHTML = '<p class="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">परीक्षाएँ लोड हो रही हैं...</p>';
+      $("refresh-btn").disabled = true;
+
+      try {
+        const snap = await getDocs(collection(db, "exam_sets"));
+        examSets = snap.docs.map(d => {
+          const data = d.data();
+          return {
+            id: d.id,
+            exam: data.exam || d.id,
+            set: data.set || "",
+            questionCount: Number(data.questionCount || 0),
+            duration: Number(data.duration || DEFAULT_DURATION_MINUTES)
+          };
+        });
+
+        if (!examSets.length) {
+          list.innerHTML = '<p class="rounded-xl bg-amber-50 p-4 text-center text-sm text-amber-800">अभी कोई टेस्ट उपलब्ध नहीं है। Google Sheet से Firebase Sync करें।</p>';
+          return;
+        }
+
+        renderExamButtons();
+      } catch (error) {
+        console.error(error);
+        list.innerHTML = "";
+        showHomeError("Firebase से टेस्ट लोड नहीं हुए। Firestore Security Rules और इंटरनेट कनेक्शन जाँचें।");
+      } finally {
+        $("refresh-btn").disabled = false;
+      }
+    }
+
+    async function startTest(index) {
+      currentExam = examSets[index];
+      try {
+        const snap = await getDoc(doc(db, "exam_sets", currentExam.id));
+        if (!snap.exists()) throw new Error("चुना गया टेस्ट अब उपलब्ध नहीं है।");
+        const data = snap.data();
+        questions = parseJsonField(data.questions, "Questions");
+        if (!questions.length) throw new Error("इस Set में कोई प्रश्न नहीं है।");
+
+        // Sheet से Sync किया गया duration उपलब्ध न हो तो default समय इस्तेमाल होगा।
+        currentExam.duration = Number(data.duration || DEFAULT_DURATION_MINUTES);
+        selectedAnswers = {};
+        currentIndex = 0;
+        submitted = false;
+        $("quiz-title").textContent = `${currentExam.exam}${currentExam.set ? " — " + currentExam.set : ""}`;
+        $("quiz-subtitle").textContent = `बिना नाम के टेस्ट`;
+        showOnly("quiz-screen");
+        $("timer-wrap").classList.remove("hidden");
+        startTimer(currentExam.duration * 60);
+        renderQuestion();
+      } catch (error) {
+        console.error(error);
+        alert("टेस्ट शुरू नहीं हो सका: " + error.message);
+      }
+    }
+
+    function startTimer(totalSeconds) {
+      clearInterval(timerInterval);
+      secondsLeft = totalSeconds;
+      updateTimer();
+      timerInterval = setInterval(() => {
+        secondsLeft--;
+        updateTimer();
+        if (secondsLeft <= 0) {
+          clearInterval(timerInterval);
+          submitTest(true);
+        }
+      }, 1000);
+    }
+
+    function updateTimer() {
+      const mins = Math.floor(secondsLeft / 60).toString().padStart(2, "0");
+      const secs = (secondsLeft % 60).toString().padStart(2, "0");
+      $("timer").textContent = `${mins}:${secs}`;
+      $("timer-wrap").classList.toggle("bg-red-100", secondsLeft <= 60);
+    }
+
+    function normalizeImageUrl(url) {
+      let raw = String(url ?? "").trim();
+      if (!raw) return "";
+      raw = raw.replace(/&amp;/g, "&");
+
+      // Google Drive: /file/d/FILE_ID/view... -> direct image URL
+      const fileMatch = raw.match(/drive\.google\.com\/file\/d\/([^/?#]+)/i);
+      if (fileMatch) {
+        return `https://drive.google.com/uc?export=view&id=${encodeURIComponent(fileMatch[1])}`;
+      }
+
+      // Google Drive: open?id=FILE_ID / uc?id=FILE_ID / any Drive URL with ?id=...
+      if (/drive\.google\.com/i.test(raw)) {
+        const idMatch = raw.match(/[?&]id=([^&]+)/i);
+        if (idMatch) {
+          return `https://drive.google.com/uc?export=view&id=${encodeURIComponent(idMatch[1])}`;
+        }
+      }
+
+      return raw;
+    }
+
+    function renderQuestion() {
+      const q = questions[currentIndex];
+      const options = Array.isArray(q.options) ? q.options : [];
+      const selected = selectedAnswers[currentIndex] || "";
+      const imageUrl = normalizeImageUrl(q.imageUrl);
+      const image = imageUrl
+        ? `<img src="${escapeHTML(imageUrl)}" alt="Question image" loading="lazy" referrerpolicy="no-referrer" class="mx-auto my-4 max-h-64 max-w-full rounded-xl object-contain" onerror="this.style.display='none'">`
+        : "";
+
+      $("progress-label").textContent = `प्रश्न ${currentIndex + 1} / ${questions.length}`;
+      $("progress-bar").style.width = `${((currentIndex + 1) / questions.length) * 100}%`;
+
+      $("question-card").innerHTML = `
+        <p class="mb-3 text-sm font-bold text-blue-700">Question ${currentIndex + 1}</p>
+        <div class="text-lg font-semibold leading-relaxed">${renderQuestionText(q.question)}</div>
+        ${image}
+        <div class="mt-5 space-y-3">
+          ${options.map((option, i) => {
+            const letter = optionLetter(i);
+            return `
+              <label class="option-card flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3.5 transition hover:bg-slate-50">
+                <input class="mt-1 h-4 w-4 shrink-0 accent-blue-600" type="radio" name="answer" value="${letter}" ${selected === letter ? "checked" : ""}>
+                <span class="font-semibold">${letter}.</span>
+                <span class="whitespace-pre-wrap">${escapeHTML(option)}</span>
+              </label>`;
+          }).join("")}
+        </div>
+      `;
+
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([$("question-card")].filter(Boolean)).catch(err => console.warn("MathJax:", err));
+      }
+
+      $("question-card").querySelectorAll('input[name="answer"]').forEach(input => {
+        input.addEventListener("change", () => {
+          selectedAnswers[currentIndex] = input.value;
+        });
+      });
+
+      $("prev-btn").disabled = currentIndex === 0;
+      $("next-btn").textContent = currentIndex === questions.length - 1 ? "Submit Test ✓" : "Next →";
+    }
+
+    $("prev-btn").addEventListener("click", () => {
+      if (currentIndex > 0) {
+        currentIndex--;
+        renderQuestion();
+      }
+    });
+
+    $("next-btn").addEventListener("click", () => {
+      if (currentIndex < questions.length - 1) {
+        currentIndex++;
+        renderQuestion();
+      } else {
+        const unanswered = questions.filter((_, i) => !selectedAnswers[i]).length;
+        const message = unanswered
+          ? `${unanswered} प्रश्न बिना उत्तर के हैं। क्या आप टेस्ट Submit करना चाहते हैं?`
+          : "क्या आप टेस्ट Submit करना चाहते हैं?";
+        if (confirm(message)) submitTest(false);
+      }
+    });
+
+    async function loadAnswerKeysAfterSubmit() {
+      const keySnap = await getDoc(doc(db, "exam_answer_keys", currentExam.id));
+      if (!keySnap.exists()) throw new Error("इस टेस्ट की Answer Key उपलब्ध नहीं है।");
+      const data = keySnap.data();
+      return parseJsonField(data.answerKeys, "Answer Keys");
+    }
+
+    async function submitTest(autoSubmitted = false) {
+      if (submitted) return;
+      submitted = true;
+      clearInterval(timerInterval);
+      $("timer-wrap").classList.add("hidden");
+      $("next-btn").disabled = true;
+
+      try {
+        answerKeys = await loadAnswerKeysAfterSubmit();
+        finalScore = 0;
+        questions.forEach((q, i) => {
+          const key = answerKeys[i] || {};
+          const correct = normalizeAnswer(key.answer, q.options || []);
+          const chosen = selectedAnswers[i] || "";
+          if (chosen && chosen === correct) finalScore++;
+        });
+
+        const result = {
+          examId: currentExam.id,
+          exam: currentExam.exam,
+          set: currentExam.set,
+          score: finalScore,
+          total: questions.length,
+          timestamp: new Date().toISOString(),
+          autoSubmitted: Boolean(autoSubmitted),
+          questions: questions,
+          answerKeys: answerKeys,
+          selectedAnswers: selectedAnswers
+        };
+        saveTestHistory(result);
+        rankNumber = null;
+        renderResult(false);
+      } catch (error) {
+        console.error(error);
+        alert("Result तैयार नहीं हो सका। Answer Key उपलब्धता और Firestore read permission जाँचें। विवरण: " + (error.message || "Unknown error"));
+        submitted = false;
+        $("timer-wrap").classList.remove("hidden");
+        $("next-btn").disabled = false;
+      }
+    }
+
+    function renderResult(isSaved = false) {
+      showOnly("result-screen");
+      $("result-student").textContent = `${studentName} · ${currentExam.exam}${currentExam.set ? " — " + currentExam.set : ""}`;
+      $("score-card").textContent = `आपका Score: ${finalScore} / ${questions.length}`;
+      $("rank-line").textContent = isSaved ? "यह आपके फोन में सेव किया गया पुराना Result है।" : "Result आपके फोन में सेव किया गया है।";
+
+      $("answer-review").innerHTML = questions.map((q, i) => {
+        const key = answerKeys[i] || {};
+        const options = Array.isArray(q.options) ? q.options : [];
+        const correct = normalizeAnswer(key.answer, options);
+        const chosen = selectedAnswers[i] || "उत्तर नहीं दिया";
+        const isCorrect = chosen === correct && Boolean(correct);
+        const correctText = optionTextForAnswer(correct, options) || (correct && !/^[A-E]$/.test(correct) ? correct : "");
+        const chosenText = optionTextForAnswer(chosen, options);
+
+        return `
+          <article class="rounded-xl border p-4 ${isCorrect ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"}">
+            <div class="font-bold">Q${i + 1}. ${renderQuestionText(q.question)}</div>
+            <p class="mt-2 text-sm">आपका उत्तर: <b>${escapeHTML(chosen)}${chosenText ? " — " + escapeHTML(chosenText) : ""}</b></p>
+            <p class="mt-1 text-sm text-green-700">सही उत्तर: <b>${escapeHTML(correct)}${correctText ? " — " + escapeHTML(correctText) : ""}</b></p>
+            ${key.explanation ? `<p class="mt-2 rounded-lg bg-white/80 p-3 text-sm"><b>Explanation:</b> ${escapeHTML(key.explanation)}</p>` : ""}
+          </article>`;
+      }).join("");
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([$("answer-review")].filter(Boolean)).catch(err => console.warn("MathJax:", err));
+      }
+    }
+
+    $("share-btn").addEventListener("click", () => {
+      const message = `🎯 *FREE TEST EDUCATION RESULT* 🎯\n📝 Exam: ${currentExam.exam}${currentExam.set ? " - " + currentExam.set : ""}\n🏆 Score: ${finalScore}/${questions.length}\n${rankNumber ? "🏅 Rank: #" + rankNumber + "\n" : ""}\nFree Mock Test के लिए हमारे WhatsApp Channel से जुड़ें:\n${WHATSAPP_CHANNEL}`;
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
+    });
+
+    $("retry-btn").addEventListener("click", () => {
+      const index = examSets.findIndex(item => item.id === currentExam?.id);
+      if (index < 0) {
+        alert("यह टेस्ट सूची में नहीं मिला। Home पर जाकर Refresh करें।");
+        return;
+      }
+      startTest(index);
+    });
+
+    $("restart-btn").addEventListener("click", () => {
+      clearInterval(timerInterval);
+      questions = [];
+      answerKeys = [];
+      selectedAnswers = {};
+      currentExam = null;
+      submitted = false;
+      $("timer-wrap").classList.add("hidden");
+      $("next-btn").disabled = false;
+      showOnly("home-screen");
+      loadExamSets(false);
+    });
+
+    $("refresh-btn").addEventListener("click", () => loadExamSets(true));
+    loadExamSets();
+  </script>
+</body>
+</html>
