@@ -114,7 +114,7 @@
     import {
       getFirestore, initializeFirestore, persistentLocalCache,
       persistentMultipleTabManager, collection, getDocs, doc, getDoc,
-      getDocsFromServer, getDocFromServer
+      getDocsFromServer, getDocFromServer, getDocFromCache
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -554,6 +554,55 @@
       });
     }
 
+    // सूची के लिए अब सभी प्रश्न डाउनलोड नहीं होते।
+    // केवल exam_catalog/all_sets का हल्का metadata पढ़ा जाता है।
+    const CATALOG_COLLECTION = "exam_catalog";
+    const CATALOG_DOCUMENT_ID = "all_sets";
+
+    function normalizeExamCatalog(items) {
+      if (!Array.isArray(items)) return [];
+      return items.map(item => ({
+        id: String(item.id || ""),
+        exam: String(item.exam || item.id || "पुरानी परीक्षा"),
+        set: String(item.set || ""),
+        questionCount: Number(item.questionCount || 0),
+        duration: parseDurationMinutes(item.duration),
+        marks: parseScoreValue(item.marks, DEFAULT_MARKS),
+        negativeMarks: parseScoreValue(item.negativeMarks, DEFAULT_NEGATIVE_MARKS),
+        updatedAt: String(item.updatedAt || "")
+      })).filter(item => item.id);
+    }
+
+    function readCatalogDocument(snapshot) {
+      if (!snapshot || !snapshot.exists()) return null;
+      const data = snapshot.data() || {};
+      let sets = data.sets;
+
+      if (typeof sets === "string") {
+        try { sets = JSON.parse(sets); }
+        catch (error) {
+          throw new Error("Exam Catalog का JSON सही नहीं है। Apps Script से दोबारा Sync करें।");
+        }
+      }
+
+      if (!Array.isArray(sets)) {
+        throw new Error("Exam Catalog में Sets की सूची नहीं मिली। Apps Script से Sync Questions चलाएँ।");
+      }
+      return normalizeExamCatalog(sets);
+    }
+
+    function applyExamCatalog(items) {
+      examSets = normalizeExamCatalog(items);
+      safeWriteJSON(EXAM_CACHE_KEY, examSets);
+
+      if (!examSets.length) {
+        $("exam-list").innerHTML =
+          '<p class="rounded-xl bg-amber-50 p-4 text-center text-sm text-amber-800">अभी कोई टेस्ट उपलब्ध नहीं है। Google Sheet से Firebase Sync करें।</p>';
+      } else {
+        renderExamButtons();
+      }
+    }
+
     async function loadExamSets(force = false) {
       if (examListLoading) return;
       examListLoading = true;
@@ -562,69 +611,72 @@
       $("home-error").classList.add("hidden");
       $("refresh-btn").disabled = true;
 
-      if (!examSets.length) {
-        const cachedExams = safeReadJSON(EXAM_CACHE_KEY, []);
-        if (Array.isArray(cachedExams) && cachedExams.length) {
-          examSets = cachedExams.map(item => ({
-            ...item,
-            duration: parseDurationMinutes(item.duration),
-            marks: parseScoreValue(item.marks, DEFAULT_MARKS),
-            negativeMarks: parseScoreValue(item.negativeMarks, DEFAULT_NEGATIVE_MARKS)
-          }));
-          renderExamButtons();
-        }
+      // सबसे पहले फोन के localStorage से सूची दिखाएँ।
+      const localCatalog = safeReadJSON(EXAM_CACHE_KEY, []);
+      if ((!examSets.length || force) && Array.isArray(localCatalog) && localCatalog.length) {
+        examSets = normalizeExamCatalog(localCatalog);
+        renderExamButtons();
       }
 
-      if (!examSets.length || force) {
-        list.innerHTML = '<p class="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">परीक्षा सूची अपडेट हो रही है...</p>';
+      if (!examSets.length) {
+        list.innerHTML =
+          '<p class="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">परीक्षा सूची लोड हो रही है...</p>';
       } else {
         const oldStatus = $("sync-status");
         if (oldStatus) oldStatus.remove();
-        list.insertAdjacentHTML("afterbegin", '<p id="sync-status" class="mb-3 rounded-lg bg-blue-50 p-3 text-center text-xs text-blue-700">परीक्षा सूची अपडेट हो रही है...</p>');
+        list.insertAdjacentHTML(
+          "afterbegin",
+          '<p id="sync-status" class="mb-3 rounded-lg bg-blue-50 p-3 text-center text-xs text-blue-700">सूची अपडेट हो रही है...</p>'
+        );
       }
 
       try {
-        const snap = await getDocsFromServer(collection(db, "exam_sets"));
-
-        const freshExams = snap.docs.map(d => {
-          const data = d.data();
-          return {
-            id: d.id,
-            exam: data.exam || d.id,
-            set: data.set || "",
-            questionCount: Number(data.questionCount || 0),
-            duration: parseDurationMinutes(data.duration),
-            marks: parseScoreValue(data.marks, DEFAULT_MARKS),
-            negativeMarks: parseScoreValue(data.negativeMarks, DEFAULT_NEGATIVE_MARKS)
-          };
-        });
-
-        examSets = freshExams;
-        safeWriteJSON(EXAM_CACHE_KEY, examSets);
-
-        if (!examSets.length) {
-          list.innerHTML = '<p class="rounded-xl bg-amber-50 p-4 text-center text-sm text-amber-800">अभी कोई टेस्ट उपलब्ध नहीं है। Google Sheet से Firebase Sync करें।</p>';
-        } else {
-          renderExamButtons();
+        // Firestore की persistent cache में catalog हो तो server का इंतजार किए बिना दिखाएँ।
+        try {
+          const cachedSnapshot = await getDocFromCache(
+            doc(db, CATALOG_COLLECTION, CATALOG_DOCUMENT_ID)
+          );
+          const cachedItems = readCatalogDocument(cachedSnapshot);
+          if (cachedItems) applyExamCatalog(cachedItems);
+        } catch (cacheError) {
+          // पहली बार खुलने पर cache खाली होना सामान्य है।
+          console.info("Catalog Firestore cache not available yet:", cacheError);
         }
 
+        // Server से केवल एक छोटा catalog document आता है, सभी exam questions नहीं।
+        const serverSnapshot = await getDocFromServer(
+          doc(db, CATALOG_COLLECTION, CATALOG_DOCUMENT_ID)
+        );
+
+        if (!serverSnapshot.exists()) {
+          throw new Error(
+            "नई Exam Catalog सूची Firebase में नहीं मिली। Google Sheet खोलकर Firebase → Sync Questions एक बार चलाएँ।"
+          );
+        }
+
+        const freshCatalog = readCatalogDocument(serverSnapshot);
+        if (!freshCatalog) {
+          throw new Error("Firebase से Exam Catalog पढ़ा नहीं जा सका।");
+        }
+        applyExamCatalog(freshCatalog);
+
       } catch (error) {
-        console.warn("Live exam sync failed:", error);
+        console.warn("Exam catalog refresh failed:", error);
 
         const offlineExams = safeReadJSON(EXAM_CACHE_KEY, []);
         if (Array.isArray(offlineExams) && offlineExams.length) {
-          examSets = offlineExams.map(item => ({
-            ...item,
-            duration: parseDurationMinutes(item.duration),
-            marks: parseScoreValue(item.marks, DEFAULT_MARKS),
-            negativeMarks: parseScoreValue(item.negativeMarks, DEFAULT_NEGATIVE_MARKS)
-          }));
+          examSets = normalizeExamCatalog(offlineExams);
           renderExamButtons();
-          showHomeError("इंटरनेट/Firebase उपलब्ध नहीं है। पहले से सेव सूची दिखाई जा रही है। ऑनलाइन आने पर Refresh करें।");
+          showHomeError(
+            "अभी Firebase से नई सूची नहीं मिली। फोन में सेव सूची दिखाई जा रही है। इंटरनेट आने पर Refresh करें।"
+          );
         } else {
           examSets = [];
           list.innerHTML = "";
-          showHomeError("Firebase से टेस्ट लोड नहीं हुए। इंटरनेट कनेक्शन उपलब्ध होने पर Refresh करें।");
+          showHomeError(
+            (error && error.message) ||
+            "Firebase से परीक्षा सूची लोड नहीं हुई। Apps Script में Sync Questions चलाएँ।"
+          );
         }
       } finally {
         const status = $("sync-status");
@@ -645,20 +697,16 @@
 
       startingTest = true;
       currentExam = { ...selectedExam };
-
-      document.querySelectorAll("[data-start-index]").forEach(btn => {
-        btn.disabled = true;
-      });
+      document.querySelectorAll("[data-start-index]").forEach(btn => { btn.disabled = true; });
 
       $("quiz-title").textContent = `${currentExam.exam}${currentExam.set ? " — " + currentExam.set : ""}`;
-      $("quiz-subtitle").textContent = "प्रश्न लोड हो रहे हैं...";
+      $("quiz-subtitle").textContent = "प्रश्न तैयार हो रहे हैं...";
       $("question-card").innerHTML = `
         <div class="py-12 text-center">
           <div class="text-3xl animate-pulse">⏳</div>
           <p class="mt-3 font-bold text-blue-700">परीक्षा लोड हो रही है...</p>
           <p class="mt-1 text-sm text-slate-500">कृपया प्रतीक्षा करें।</p>
-        </div>
-      `;
+        </div>`;
       $("timer-wrap").classList.add("hidden");
       $("next-btn").disabled = true;
       $("submit-btn").disabled = true;
@@ -666,23 +714,40 @@
 
       try {
         const examId = currentExam.id;
-        let testData = null;
-        let serverConfirmedMissing = false;
+        let testData = getQuestionCache(examId);
+        let loadedFromCache = Boolean(testData);
 
-        try {
-          const snap = await getDocFromServer(doc(db, "exam_sets", examId));
+        // Cache उपलब्ध है तो टेस्ट तुरंत शुरू करें; Server को पीछे से refresh करें
+        // ताकि अगली बार तक नए प्रश्न Cache में आ जाएँ।
+        if (testData) {
+          getDocFromServer(doc(db, "exam_sets", examId)).then(snap => {
+            if (!snap.exists()) return;
+            const data = snap.data();
+            const freshQuestions = parseJsonField(data.questions, "Questions");
+            if (!freshQuestions.length) return;
+            saveQuestionCache(examId, {
+              questions: freshQuestions,
+              duration: parseDurationMinutes(data.duration, currentExam.duration || DEFAULT_DURATION_MINUTES),
+              marks: parseScoreValue(data.marks, DEFAULT_MARKS),
+              negativeMarks: parseScoreValue(data.negativeMarks, DEFAULT_NEGATIVE_MARKS)
+            });
+          }).catch(error => console.info("Background question cache refresh skipped:", error));
+        }
 
+        if (!testData) {
+          const serverRequest = getDocFromServer(doc(db, "exam_sets", examId));
+          const timeoutRequest = new Promise((_, reject) => {
+            setTimeout(() => reject(new Error("Firebase से प्रश्न लोड होने में समय लग रहा है।")), 15000);
+          });
+
+          const snap = await Promise.race([serverRequest, timeoutRequest]);
           if (!snap.exists()) {
-            serverConfirmedMissing = true;
             throw new Error("यह टेस्ट Google Sheet/Firebase में अब उपलब्ध नहीं है।");
           }
 
           const data = snap.data();
           const freshQuestions = parseJsonField(data.questions, "Questions");
-
-          if (!freshQuestions.length) {
-            throw new Error("इस Set में कोई प्रश्न नहीं है।");
-          }
+          if (!freshQuestions.length) throw new Error("इस Set में कोई प्रश्न नहीं है।");
 
           testData = {
             questions: freshQuestions,
@@ -690,36 +755,25 @@
             marks: parseScoreValue(data.marks, DEFAULT_MARKS),
             negativeMarks: parseScoreValue(data.negativeMarks, DEFAULT_NEGATIVE_MARKS)
           };
-
           saveQuestionCache(examId, testData);
+        }
 
-        } catch (networkError) {
-          if (serverConfirmedMissing) throw networkError;
-
-          console.warn("Question download failed; checking local cache:", networkError);
-          testData = getQuestionCache(examId);
-
-          if (!testData) {
-            throw new Error("इस टेस्ट के प्रश्न फोन में सेव नहीं हैं। इंटरनेट चालू करके दोबारा कोशिश करें।");
-          }
-
-          alert("इंटरनेट/Firebase अभी उपलब्ध नहीं है। पहले से सेव प्रश्नों से टेस्ट शुरू किया जा रहा है।");
+        if (!Array.isArray(testData.questions) || !testData.questions.length) {
+          throw new Error("इस Set के सेव प्रश्न सही नहीं हैं। Refresh करके दोबारा कोशिश करें।");
         }
 
         questions = testData.questions;
-        currentExam.duration = parseDurationMinutes(testData.duration, DEFAULT_DURATION_MINUTES);
+        currentExam.duration = parseDurationMinutes(testData.duration, currentExam.duration || DEFAULT_DURATION_MINUTES);
         currentMarks = parseScoreValue(testData.marks, DEFAULT_MARKS);
         currentNegativeMarks = parseScoreValue(testData.negativeMarks, DEFAULT_NEGATIVE_MARKS);
-
         selectedAnswers = {};
         currentIndex = 0;
         submitted = false;
         answerKeys = getAnswerCache(examId) || [];
-
         clearActiveTestState();
 
         $("quiz-title").textContent = `${currentExam.exam}${currentExam.set ? " — " + currentExam.set : ""}`;
-        $("quiz-subtitle").textContent = `सही उत्तर: +${currentMarks} अंक · गलत उत्तर: -${currentNegativeMarks} अंक`;
+        $("quiz-subtitle").textContent = `सही उत्तर: +${currentMarks} अंक · गलत उत्तर: -${currentNegativeMarks} अंक${loadedFromCache ? " · फोन के Cache से" : ""}`;
         $("timer-wrap").classList.remove("hidden");
         $("next-btn").disabled = false;
         $("submit-btn").disabled = false;
@@ -727,18 +781,16 @@
         startTimer(currentExam.duration * 60);
         renderQuestion();
         saveActiveTestState();
-        activeTestSaveTimer = setInterval(saveActiveTestState, 3000);
+        activeTestSaveTimer = setInterval(saveActiveTestState, 15000);
 
       } catch (error) {
         console.error("Test start error:", error);
         clearActiveTestState();
         showOnly("home-screen");
-        alert("परीक्षा शुरू नहीं हो सकी।\n" + (error.message || "कृपया दोबारा कोशिश करें।"));
+        alert("परीक्षा शुरू नहीं हो सकी।\n" + (error.message || "कृपया इंटरनेट चालू करके दोबारा कोशिश करें।"));
       } finally {
         startingTest = false;
-        document.querySelectorAll("[data-start-index]").forEach(btn => {
-          btn.disabled = false;
-        });
+        document.querySelectorAll("[data-start-index]").forEach(btn => { btn.disabled = false; });
       }
     }
 
@@ -762,7 +814,6 @@
     function updateTimerFromDeadline() {
       secondsLeft = Math.max(0, Math.ceil((testEndsAt - Date.now()) / 1000));
       updateTimer();
-      saveActiveTestState();
     }
 
     function updateTimer() {
@@ -779,13 +830,13 @@
 
       const fileMatch = raw.match(/drive\.google\.com\/file\/d\/([^/?#]+)/i);
       if (fileMatch) {
-        return `https://drive.google.com/uc?export=view&id=${encodeURIComponent(fileMatch[1])}`;
+        return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileMatch[1])}&sz=w1000`;
       }
 
       if (/drive\.google\.com/i.test(raw)) {
         const idMatch = raw.match(/[?&]id=([^&]+)/i);
         if (idMatch) {
-          return `https://drive.google.com/uc?export=view&id=${encodeURIComponent(idMatch[1])}`;
+          return `https://drive.google.com/thumbnail?id=${encodeURIComponent(idMatch[1])}&sz=w1000`;
         }
       }
 
@@ -1091,7 +1142,7 @@
         startTimer(currentExam.duration * 60);
         renderQuestion();
         saveActiveTestState();
-        activeTestSaveTimer = setInterval(saveActiveTestState, 3000);
+        activeTestSaveTimer = setInterval(saveActiveTestState, 15000);
         return;
       }
 
@@ -1126,8 +1177,13 @@
 
     $("refresh-btn").addEventListener("click", () => loadExamSets(true));
 
-    // पहले live list sync करें, फिर interrupted test restore करें।
-    loadExamSets().then(() => restoreInterruptedTest());
+    // अधूरा टेस्ट तुरंत Restore करें; सूची का network load इसके पीछे नहीं रुकेगा।
+    restoreInterruptedTest();
+    loadExamSets();
+
+    window.addEventListener("pagehide", () => {
+      if (!$("quiz-screen").classList.contains("hidden")) saveActiveTestState();
+    });
 
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && !$("quiz-screen").classList.contains("hidden") && testEndsAt) {
@@ -1179,7 +1235,7 @@
 
       startTimer(0, Number(saved.endsAt));
       renderQuestion();
-      activeTestSaveTimer = setInterval(saveActiveTestState, 3000);
+      activeTestSaveTimer = setInterval(saveActiveTestState, 15000);
     }
   </script>
 </body>
