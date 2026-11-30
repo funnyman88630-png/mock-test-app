@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
+    <!-- FAST NEW-SET BUILD: existing question types/scoring/UI preserved; loading path optimized. -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0f172a">
@@ -113,8 +114,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import {
       getFirestore, initializeFirestore, persistentLocalCache,
-      persistentMultipleTabManager, collection, getDocs, doc, getDoc,
-      getDocsFromServer, getDocFromServer, getDocFromCache
+      persistentMultipleTabManager, doc, getDocFromCache, getDocFromServer, getDoc
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -142,6 +142,85 @@
     } catch (cacheError) {
       console.warn("Persistent Firestore cache unavailable; using standard Firestore:", cacheError);
       db = getFirestore(app);
+    }
+
+    // Fresh-data fast path:
+    // Firestore SDK कभी-कभी नए फोन पर "client is offline" दे सकता है।
+    // इसलिए fresh Set के लिए REST fallback रखा गया है। UI/प्रश्न format नहीं बदला गया।
+    const FIRESTORE_API_BASE =
+      `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
+
+    async function fetchFirestoreDocumentRest(collectionName, documentId, timeoutMs = 6000) {
+      const url = `${FIRESTORE_API_BASE}/${encodeURIComponent(collectionName)}/${encodeURIComponent(documentId)}?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+      try {
+        const response = await fetch(url, {
+          method: "GET",
+          headers: { "Accept": "application/json" },
+          cache: "no-store",
+          signal: controller.signal
+        });
+
+        if (!response.ok) {
+          let detail = "";
+          try {
+            const body = await response.json();
+            detail = body?.error?.message ? `: ${body.error.message}` : "";
+          } catch (_) {}
+          throw new Error(`Firebase document नहीं मिला (${response.status})${detail}`);
+        }
+
+        return await response.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function firestoreRestValueToJS(value) {
+      if (!value) return null;
+      if (Object.prototype.hasOwnProperty.call(value, "stringValue")) return value.stringValue;
+      if (Object.prototype.hasOwnProperty.call(value, "integerValue")) return Number(value.integerValue);
+      if (Object.prototype.hasOwnProperty.call(value, "doubleValue")) return Number(value.doubleValue);
+      if (Object.prototype.hasOwnProperty.call(value, "booleanValue")) return value.booleanValue;
+      if (Object.prototype.hasOwnProperty.call(value, "timestampValue")) return value.timestampValue;
+      if (Object.prototype.hasOwnProperty.call(value, "nullValue")) return null;
+      if (Object.prototype.hasOwnProperty.call(value, "arrayValue")) {
+        return (value.arrayValue.values || []).map(firestoreRestValueToJS);
+      }
+      if (Object.prototype.hasOwnProperty.call(value, "mapValue")) {
+        const fields = value.mapValue.fields || {};
+        return Object.fromEntries(
+          Object.entries(fields).map(([k, v]) => [k, firestoreRestValueToJS(v)])
+        );
+      }
+      return null;
+    }
+
+    function firestoreRestFieldsToJS(fields) {
+      return Object.fromEntries(
+        Object.entries(fields || {}).map(([k, v]) => [k, firestoreRestValueToJS(v)])
+      );
+    }
+
+    async function getFreshFirestoreData(collectionName, documentId, timeoutMs = 6000) {
+      try {
+        const restDoc = await fetchFirestoreDocumentRest(collectionName, documentId, timeoutMs);
+        return firestoreRestFieldsToJS(restDoc.fields || {});
+      } catch (restError) {
+        // REST path fail होने पर SDK server-read एक backup path है।
+        // इससे existing Firebase setup बिना बदले चलता रहेगा।
+        try {
+          const snapshot = await getDocFromServer(
+            doc(db, collectionName, documentId)
+          );
+          if (!snapshot.exists()) throw restError;
+          return snapshot.data() || {};
+        } catch (sdkError) {
+          throw restError;
+        }
+      }
     }
 
     const $ = (id) => document.getElementById(id);
@@ -172,6 +251,8 @@
     let activeTestSaveTimer = null;
     let examListLoading = false;
     let startingTest = false;
+    let answerKeyPrefetchPromise = null;
+    let answerKeyPrefetchExamId = "";
 
     function safeReadJSON(key, fallback = null) {
       try {
@@ -643,21 +724,27 @@
           console.info("Catalog Firestore cache not available yet:", cacheError);
         }
 
-        // Server से केवल एक छोटा catalog document आता है, सभी exam questions नहीं।
-        const serverSnapshot = await getDocFromServer(
-          doc(db, CATALOG_COLLECTION, CATALOG_DOCUMENT_ID)
+        // Server से केवल छोटा catalog document आता है।
+        // REST fresh-read SDK के "client is offline" failure से अलग रास्ता देता है।
+        const freshCatalogData = await getFreshFirestoreData(
+          CATALOG_COLLECTION,
+          CATALOG_DOCUMENT_ID,
+          4500
         );
 
-        if (!serverSnapshot.exists()) {
+        let freshCatalog = freshCatalogData.sets;
+        if (typeof freshCatalog === "string") {
+          try { freshCatalog = JSON.parse(freshCatalog); }
+          catch (_) { throw new Error("Exam Catalog का JSON सही नहीं है। Apps Script से दोबारा Sync करें।"); }
+        }
+
+        if (!Array.isArray(freshCatalog)) {
           throw new Error(
-            "नई Exam Catalog सूची Firebase में नहीं मिली। Google Sheet खोलकर Firebase → Sync Questions एक बार चलाएँ।"
+            "नई Exam Catalog सूची Firebase में नहीं मिली। Google Sheet से Firebase → Sync Questions चलाएँ।"
           );
         }
 
-        const freshCatalog = readCatalogDocument(serverSnapshot);
-        if (!freshCatalog) {
-          throw new Error("Firebase से Exam Catalog पढ़ा नहीं जा सका।");
-        }
+        freshCatalog = normalizeExamCatalog(freshCatalog);
         applyExamCatalog(freshCatalog);
 
       } catch (error) {
@@ -684,6 +771,31 @@
         $("refresh-btn").disabled = false;
         examListLoading = false;
       }
+    }
+
+    function startAnswerKeyPrefetch(examId, minCount = 0) {
+      const prefetchId = String(examId);
+      if (answerKeyPrefetchPromise && answerKeyPrefetchExamId === prefetchId) {
+        return answerKeyPrefetchPromise;
+      }
+      answerKeyPrefetchExamId = prefetchId;
+      answerKeyPrefetchPromise = getFreshFirestoreData("exam_answer_keys", examId, 8000)
+        .then(data => {
+          const freshKeys = parseJsonField(data.answerKeys, "Answer Keys");
+          const expected = minCount || (currentExam && String(currentExam.id) === prefetchId ? questions.length : 0);
+          if (!expected || freshKeys.length >= expected) {
+            saveAnswerCache(examId, freshKeys);
+            if (currentExam && String(currentExam.id) === prefetchId) {
+              answerKeys = freshKeys;
+            }
+          }
+          return freshKeys;
+        })
+        .catch(error => {
+          console.info("Background answer-key prefetch skipped:", error);
+          return null;
+        });
+      return answerKeyPrefetchPromise;
     }
 
     async function startTest(index) {
@@ -716,42 +828,44 @@
         const examId = currentExam.id;
         let testData = getQuestionCache(examId);
         let loadedFromCache = Boolean(testData);
+        answerKeys = getAnswerCache(examId) || [];
 
-        // Cache उपलब्ध है तो टेस्ट तुरंत शुरू करें; Server को पीछे से refresh करें
-        // ताकि अगली बार तक नए प्रश्न Cache में आ जाएँ।
+        // नए छात्र के लिए Questions और Answer Keys समानांतर (parallel) मँगवाएँ ताकि सबमिट 1–2 सेकंड में हो।
+        const keyPrefetch = !answerKeys.length
+          ? startAnswerKeyPrefetch(examId, Number(currentExam.questionCount || 0))
+          : Promise.resolve(answerKeys);
+
         if (testData) {
-          getDocFromServer(doc(db, "exam_sets", examId)).then(snap => {
-            if (!snap.exists()) return;
-            const data = snap.data();
+          getFreshFirestoreData("exam_sets", examId, 5000).then(data => {
             const freshQuestions = parseJsonField(data.questions, "Questions");
             if (!freshQuestions.length) return;
-            saveQuestionCache(examId, {
+            const freshData = {
               questions: freshQuestions,
-              duration: parseDurationMinutes(data.duration, currentExam.duration || DEFAULT_DURATION_MINUTES),
+              duration: parseDurationMinutes(
+                data.duration,
+                currentExam.duration || DEFAULT_DURATION_MINUTES
+              ),
               marks: parseScoreValue(data.marks, DEFAULT_MARKS),
               negativeMarks: parseScoreValue(data.negativeMarks, DEFAULT_NEGATIVE_MARKS)
-            });
-          }).catch(error => console.info("Background question cache refresh skipped:", error));
+            };
+            saveQuestionCache(examId, freshData);
+          }).catch(error => {
+            console.info("Background fresh question refresh skipped:", error);
+          });
         }
 
         if (!testData) {
-          const serverRequest = getDocFromServer(doc(db, "exam_sets", examId));
-          const timeoutRequest = new Promise((_, reject) => {
-            setTimeout(() => reject(new Error("Firebase से प्रश्न लोड होने में समय लग रहा है।")), 15000);
-          });
+          const data = await getFreshFirestoreData("exam_sets", examId, 6000);
 
-          const snap = await Promise.race([serverRequest, timeoutRequest]);
-          if (!snap.exists()) {
-            throw new Error("यह टेस्ट Google Sheet/Firebase में अब उपलब्ध नहीं है।");
-          }
-
-          const data = snap.data();
           const freshQuestions = parseJsonField(data.questions, "Questions");
           if (!freshQuestions.length) throw new Error("इस Set में कोई प्रश्न नहीं है।");
 
           testData = {
             questions: freshQuestions,
-            duration: parseDurationMinutes(data.duration, currentExam.duration || DEFAULT_DURATION_MINUTES),
+            duration: parseDurationMinutes(
+              data.duration,
+              currentExam.duration || DEFAULT_DURATION_MINUTES
+            ),
             marks: parseScoreValue(data.marks, DEFAULT_MARKS),
             negativeMarks: parseScoreValue(data.negativeMarks, DEFAULT_NEGATIVE_MARKS)
           };
@@ -769,8 +883,14 @@
         selectedAnswers = {};
         currentIndex = 0;
         submitted = false;
-        answerKeys = getAnswerCache(examId) || [];
         clearActiveTestState();
+
+        keyPrefetch.then(keys => {
+          if (Array.isArray(keys) && keys.length >= questions.length && currentExam && String(currentExam.id) === String(examId)) {
+            answerKeys = keys;
+            saveAnswerCache(examId, keys);
+          }
+        }).catch(() => {});
 
         $("quiz-title").textContent = `${currentExam.exam}${currentExam.set ? " — " + currentExam.set : ""}`;
         $("quiz-subtitle").textContent = `सही उत्तर: +${currentMarks} अंक · गलत उत्तर: -${currentNegativeMarks} अंक${loadedFromCache ? " · फोन के Cache से" : ""}`;
@@ -936,26 +1056,70 @@
     });
 
     async function loadAnswerKeysAfterSubmit() {
-      const cachedKeys = getAnswerCache(currentExam.id);
-      if (cachedKeys && cachedKeys.length >= questions.length) return cachedKeys;
-
-      try {
-        const keySnap = await getDocFromServer(doc(db, "exam_answer_keys", currentExam.id));
-        if (!keySnap.exists()) throw new Error("इस टेस्ट की Answer Key उपलब्ध नहीं है।");
-        const data = keySnap.data();
-        const keys = parseJsonField(data.answerKeys, "Answer Keys");
-        if (keys.length < questions.length) {
-          throw new Error(`Answer Key में ${keys.length} उत्तर हैं, जबकि ${questions.length} प्रश्न हैं। Google Sheet/Firebase में Answer Key पूरी करें।`);
-        }
-        saveAnswerCache(currentExam.id, keys);
-        return keys;
-      } catch (error) {
-        if (cachedKeys && cachedKeys.length >= questions.length) {
-          console.warn("Using cached answer key:", error);
-          return cachedKeys;
-        }
-        throw error;
+      if (Array.isArray(answerKeys) && answerKeys.length >= questions.length) {
+        return answerKeys;
       }
+
+      const cachedKeys = getAnswerCache(currentExam.id);
+      if (cachedKeys && cachedKeys.length >= questions.length) {
+        answerKeys = cachedKeys;
+        return cachedKeys;
+      }
+
+      // Test start पर चल रहा Answer-Key request पूरा हो गया हो तो उसी result का उपयोग करें।
+      if (answerKeyPrefetchPromise && answerKeyPrefetchExamId === String(currentExam.id)) {
+        const prefetched = await answerKeyPrefetchPromise;
+        if (Array.isArray(prefetched) && prefetched.length >= questions.length) {
+          answerKeys = prefetched;
+          answerKeyPrefetchPromise = null;
+          answerKeyPrefetchExamId = "";
+          return prefetched;
+        }
+        answerKeyPrefetchPromise = null;
+        answerKeyPrefetchExamId = "";
+      }
+
+      let lastError = null;
+
+      // Temporary network failure से Submit बेकार न हो।
+      // Maximum 2 controlled attempts रखे गए हैं।
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          const data = await getFreshFirestoreData(
+            "exam_answer_keys",
+            currentExam.id,
+            7000
+          );
+
+          const keys = parseJsonField(data.answerKeys, "Answer Keys");
+
+          if (keys.length < questions.length) {
+            throw new Error(
+              `Answer Key में ${keys.length} उत्तर हैं, जबकि ${questions.length} प्रश्न हैं। Google Sheet/Firebase में Answer Key पूरी करें।`
+            );
+          }
+
+          saveAnswerCache(currentExam.id, keys);
+          answerKeys = keys;
+          answerKeyPrefetchPromise = null;
+          answerKeyPrefetchExamId = "";
+          return keys;
+
+        } catch (error) {
+          lastError = error;
+          if (attempt < 2) {
+            await new Promise(resolve => setTimeout(resolve, 400));
+          }
+        }
+      }
+
+      if (cachedKeys && cachedKeys.length >= questions.length) {
+        console.warn("Using cached answer key after fresh-read failure:", lastError);
+        answerKeys = cachedKeys;
+        return cachedKeys;
+      }
+
+      throw lastError || new Error("Answer Key लोड नहीं हो सकी।");
     }
 
     async function submitTest(autoSubmitted = false) {
@@ -1130,6 +1294,7 @@
         currentIndex = 0;
         submitted = false;
         answerKeys = getAnswerCache(currentExam.id) || [];
+        if (!answerKeys.length) startAnswerKeyPrefetch(currentExam.id, questions.length);
         clearActiveTestState();
 
         $("quiz-title").textContent = `${currentExam.exam}${currentExam.set ? " — " + currentExam.set : ""}`;
@@ -1224,6 +1389,7 @@
       currentMarks = parseScoreValue(saved.marks, DEFAULT_MARKS);
       currentNegativeMarks = parseScoreValue(saved.negativeMarks, DEFAULT_NEGATIVE_MARKS);
       answerKeys = getAnswerCache(saved.examId) || [];
+      if (!answerKeys.length) startAnswerKeyPrefetch(saved.examId, questions.length);
       submitted = false;
 
       $("quiz-title").textContent = `${currentExam.exam}${currentExam.set ? " — " + currentExam.set : ""}`;
