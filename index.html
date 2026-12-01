@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
-    <!-- FAST NEW-SET BUILD: existing question types/scoring/UI preserved; loading path optimized. -->
+  <!-- FAST CDN + INDEXEDDB BUILD: existing test UI and question logic retained. -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0f172a">
@@ -28,16 +28,9 @@
 <body class="min-h-screen bg-slate-100 text-slate-800">
   <main class="mx-auto max-w-3xl p-3 sm:p-6">
     <header id="app-header" class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm">
-      <div>
-        <h1 class="text-xl font-extrabold">Free Test Education</h1>
-        <p class="text-xs text-slate-500">Free Online Mock Test</p>
-      </div>
+      <div><h1 class="text-xl font-extrabold">Free Test Education</h1><p class="text-xs text-slate-500">Free Online Mock Test</p></div>
       <div class="flex items-center gap-2">
-        <a href="https://whatsapp.com/channel/0029VbDhZFYHVvTf3SwpJI1E"
-           target="_blank" rel="noopener noreferrer"
-           class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700">
-          📢 Join WhatsApp
-        </a>
+        <a href="https://whatsapp.com/channel/0029VbDhZFYHVvTf3SwpJI1E" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700">📢 Join WhatsApp</a>
       </div>
     </header>
 
@@ -50,61 +43,36 @@
         <h3 class="font-bold">उपलब्ध Mock Tests</h3>
         <button id="refresh-btn" class="text-sm font-semibold text-blue-600">↻ Refresh</button>
       </div>
-      <div id="exam-list" class="space-y-3">
-        <p class="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">Firebase से परीक्षा लोड हो रही हैं...</p>
-      </div>
+      <div id="exam-list" class="space-y-3"><p class="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">परीक्षा सूची लोड हो रही है...</p></div>
       <p id="home-error" class="mt-3 hidden text-sm text-red-600"></p>
     </section>
 
     <section id="quiz-screen" class="hidden space-y-4">
       <div class="rounded-xl bg-white p-4 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p id="quiz-title" class="font-bold"></p>
-            <p id="quiz-subtitle" class="text-xs text-slate-500"></p>
-          </div>
-          <div class="flex items-center gap-2">
-            <p id="progress-label" class="text-sm font-bold text-blue-700"></p>
-            <div id="timer-wrap" class="hidden rounded-lg bg-red-50 px-3 py-2 text-sm font-bold text-red-600">
-              <span id="timer">10:00</span>
-            </div>
-          </div>
+          <div><p id="quiz-title" class="font-bold"></p><p id="quiz-subtitle" class="text-xs text-slate-500"></p></div>
+          <div class="flex items-center gap-2"><p id="progress-label" class="text-sm font-bold text-blue-700"></p><div id="timer-wrap" class="hidden rounded-lg bg-red-50 px-3 py-2 text-sm font-bold text-red-600"><span id="timer">10:00</span></div></div>
         </div>
-        <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
-          <div id="progress-bar" class="h-full rounded-full bg-blue-600" style="width:0%"></div>
-        </div>
+        <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div id="progress-bar" class="h-full rounded-full bg-blue-600" style="width:0%"></div></div>
       </div>
-
       <div id="question-card" class="rounded-2xl bg-white p-5 shadow-sm sm:p-7"></div>
-
       <div class="flex items-center justify-between gap-3">
         <button id="prev-btn" class="rounded-xl bg-slate-200 px-5 py-3 font-semibold hover:bg-slate-300">← Previous</button>
         <button id="next-btn" class="rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-700">Next →</button>
       </div>
-
-      <!-- नया Early Submit Button -->
-      <button id="submit-btn" class="w-full rounded-xl bg-red-600 px-5 py-3 font-bold text-white hover:bg-red-700">
-        ✓ Submit Test
-      </button>
-
+      <button id="submit-btn" class="w-full rounded-xl bg-red-600 px-5 py-3 font-bold text-white hover:bg-red-700">✓ Submit Test</button>
       <p class="text-center text-xs text-slate-500">आपके चुने हुए उत्तर इसी डिवाइस पर टेस्ट के दौरान रखे जाते हैं।</p>
     </section>
 
     <section id="result-screen" class="hidden rounded-2xl bg-white p-5 shadow-sm sm:p-7">
       <div class="text-center">
-        <div class="text-4xl">🎉</div>
-        <h2 class="mt-2 text-2xl font-extrabold">Test पूरा हुआ!</h2>
+        <div class="text-4xl">🎉</div><h2 class="mt-2 text-2xl font-extrabold">Test पूरा हुआ!</h2>
         <p id="result-student" class="mt-1 text-sm text-slate-500"></p>
         <div id="score-card" class="my-5 rounded-2xl bg-blue-50 p-5 text-3xl font-extrabold text-blue-700"></div>
         <p id="rank-line" class="mb-5 text-sm font-semibold text-slate-700"></p>
-        <div class="flex flex-col justify-center gap-3 sm:flex-row">
-          <button id="share-btn" class="rounded-xl bg-green-600 px-5 py-3 font-bold text-white hover:bg-green-700">📱 WhatsApp पर Score शेयर करें</button>
-        </div>
+        <div class="flex flex-col justify-center gap-3 sm:flex-row"><button id="share-btn" class="rounded-xl bg-green-600 px-5 py-3 font-bold text-white hover:bg-green-700">📱 WhatsApp पर Score शेयर करें</button></div>
       </div>
-      <div class="mt-7">
-        <h3 class="mb-3 text-lg font-bold">उत्तर और Explanation</h3>
-        <div id="answer-review" class="space-y-3"></div>
-      </div>
+      <div class="mt-7"><h3 class="mb-3 text-lg font-bold">उत्तर और Explanation</h3><div id="answer-review" class="space-y-3"></div></div>
       <button id="retry-btn" class="mt-6 w-full rounded-xl bg-blue-600 px-5 py-3 font-bold text-white hover:bg-blue-700">↻ Retry Test</button>
       <button id="restart-btn" class="mt-3 w-full rounded-xl bg-slate-800 px-5 py-3 font-bold text-white hover:bg-slate-900">← वापस परीक्षा सूची पर जाएँ</button>
     </section>
@@ -114,11 +82,11 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import {
       getFirestore, initializeFirestore, persistentLocalCache,
-      persistentMultipleTabManager, doc, getDocFromCache, getDocFromServer, getDoc
+      persistentMultipleTabManager, doc, getDocFromCache, getDocFromServer
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
-      apiKey: "AIzaSyDIEzprswjJWU6ZqMHFkxNV27vZb1pyn7U",
+      apiKey: "AIzaSyDIEzprswjjWU6ZqMHFkxNV27vZb1pyn7U",
       authDomain: "online-mock-test-45bc0.firebaseapp.com",
       projectId: "online-mock-test-45bc0",
       storageBucket: "online-mock-test-45bc0.appspot.com",
@@ -126,1283 +94,473 @@
       appId: "1:920402481093:web:6060437a9da681829245ac"
     };
 
+    const CDN_BASE_URL = "https://sparkling-night-b2f0.funnyman88630.workers.dev";
     const WHATSAPP_CHANNEL = "https://whatsapp.com/channel/0029VbDhZFYHVvTf3SwpJI1E";
-    const DEFAULT_DURATION_MINUTES = 10;
-    const DEFAULT_MARKS = 1;
-    const DEFAULT_NEGATIVE_MARKS = 0;
+    const DEFAULT_DURATION_MINUTES = 10, DEFAULT_MARKS = 1, DEFAULT_NEGATIVE_MARKS = 0;
     const app = initializeApp(firebaseConfig);
-
     let db;
     try {
-      db = initializeFirestore(app, {
-        localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager()
-        })
-      });
-    } catch (cacheError) {
-      console.warn("Persistent Firestore cache unavailable; using standard Firestore:", cacheError);
+      db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+    } catch (e) {
+      console.warn("Persistent Firestore cache unavailable:", e);
       db = getFirestore(app);
     }
 
-    // Fresh-data fast path:
-    // Firestore SDK कभी-कभी नए फोन पर "client is offline" दे सकता है।
-    // इसलिए fresh Set के लिए REST fallback रखा गया है। UI/प्रश्न format नहीं बदला गया।
-    const FIRESTORE_API_BASE =
-      `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
+    const FIRESTORE_API_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
+    const CATALOG_COLLECTION = "exam_catalog", CATALOG_DOCUMENT_ID = "all_sets";
+
+    async function fetchWithTimeout(url, timeoutMs = 7000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(url, { method: "GET", headers: { "Accept": "application/json" }, cache: "no-store", signal: controller.signal });
+        if (!response.ok) {
+          let detail = "";
+          try { const body = await response.json(); detail = body?.error?.message ? `: ${body.error.message}` : ""; } catch (_) {}
+          throw new Error(`डेटा लोड नहीं हुआ (${response.status})${detail}`);
+        }
+        return await response.json();
+      } finally { clearTimeout(timer); }
+    }
 
     async function fetchFirestoreDocumentRest(collectionName, documentId, timeoutMs = 6000) {
       const url = `${FIRESTORE_API_BASE}/${encodeURIComponent(collectionName)}/${encodeURIComponent(documentId)}?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-      try {
-        const response = await fetch(url, {
-          method: "GET",
-          headers: { "Accept": "application/json" },
-          cache: "no-store",
-          signal: controller.signal
-        });
-
-        if (!response.ok) {
-          let detail = "";
-          try {
-            const body = await response.json();
-            detail = body?.error?.message ? `: ${body.error.message}` : "";
-          } catch (_) {}
-          throw new Error(`Firebase document नहीं मिला (${response.status})${detail}`);
-        }
-
-        return await response.json();
-      } finally {
-        clearTimeout(timer);
-      }
+      return fetchWithTimeout(url, timeoutMs);
     }
 
     function firestoreRestValueToJS(value) {
       if (!value) return null;
-      if (Object.prototype.hasOwnProperty.call(value, "stringValue")) return value.stringValue;
-      if (Object.prototype.hasOwnProperty.call(value, "integerValue")) return Number(value.integerValue);
-      if (Object.prototype.hasOwnProperty.call(value, "doubleValue")) return Number(value.doubleValue);
-      if (Object.prototype.hasOwnProperty.call(value, "booleanValue")) return value.booleanValue;
-      if (Object.prototype.hasOwnProperty.call(value, "timestampValue")) return value.timestampValue;
-      if (Object.prototype.hasOwnProperty.call(value, "nullValue")) return null;
-      if (Object.prototype.hasOwnProperty.call(value, "arrayValue")) {
-        return (value.arrayValue.values || []).map(firestoreRestValueToJS);
-      }
-      if (Object.prototype.hasOwnProperty.call(value, "mapValue")) {
-        const fields = value.mapValue.fields || {};
-        return Object.fromEntries(
-          Object.entries(fields).map(([k, v]) => [k, firestoreRestValueToJS(v)])
-        );
-      }
+      if ("stringValue" in value) return value.stringValue;
+      if ("integerValue" in value) return Number(value.integerValue);
+      if ("doubleValue" in value) return Number(value.doubleValue);
+      if ("booleanValue" in value) return value.booleanValue;
+      if ("timestampValue" in value) return value.timestampValue;
+      if ("nullValue" in value) return null;
+      if ("arrayValue" in value) return (value.arrayValue.values || []).map(firestoreRestValueToJS);
+      if ("mapValue" in value) return Object.fromEntries(Object.entries(value.mapValue.fields || {}).map(([k,v]) => [k, firestoreRestValueToJS(v)]));
       return null;
     }
-
     function firestoreRestFieldsToJS(fields) {
-      return Object.fromEntries(
-        Object.entries(fields || {}).map(([k, v]) => [k, firestoreRestValueToJS(v)])
-      );
+      return Object.fromEntries(Object.entries(fields || {}).map(([k,v]) => [k, firestoreRestValueToJS(v)]));
     }
 
-    async function getFreshFirestoreData(collectionName, documentId, timeoutMs = 6000) {
+    // Catalog + public question bundles use Cloudflare first. Firestore is fallback only.
+    async function getFreshFirestoreData(collectionName, documentId, timeoutMs = 7000) {
+      const isCatalog = collectionName === CATALOG_COLLECTION && documentId === CATALOG_DOCUMENT_ID;
+      const isQuestion = collectionName === "exam_sets";
+      if (isCatalog || isQuestion) {
+        try {
+          const path = isCatalog ? "/catalog" : `/questions/${encodeURIComponent(documentId)}`;
+          const data = await fetchWithTimeout(`${CDN_BASE_URL}${path}`, timeoutMs);
+          if (data && typeof data === "object") return data;
+          throw new Error("CDN से सही डेटा नहीं मिला।");
+        } catch (cdnError) {
+          console.warn("Cloudflare CDN unavailable; falling back to Firestore:", cdnError);
+        }
+      }
       try {
         const restDoc = await fetchFirestoreDocumentRest(collectionName, documentId, timeoutMs);
         return firestoreRestFieldsToJS(restDoc.fields || {});
       } catch (restError) {
-        // REST path fail होने पर SDK server-read एक backup path है।
-        // इससे existing Firebase setup बिना बदले चलता रहेगा।
         try {
-          const snapshot = await getDocFromServer(
-            doc(db, collectionName, documentId)
-          );
+          const snapshot = await getDocFromServer(doc(db, collectionName, documentId));
           if (!snapshot.exists()) throw restError;
           return snapshot.data() || {};
-        } catch (sdkError) {
-          throw restError;
-        }
+        } catch (_) { throw restError; }
       }
     }
 
-    const $ = (id) => document.getElementById(id);
-    let examSets = [];
-    let questions = [];
-    let answerKeys = [];
-    let selectedAnswers = {};
-    let currentIndex = 0;
-    let currentExam = null;
+    const $ = id => document.getElementById(id);
+    let examSets = [], questions = [], answerKeys = [], selectedAnswers = {};
+    let currentIndex = 0, currentExam = null, timerInterval = null, secondsLeft = 0;
+    let submitted = false, finalScore = 0, rankNumber = null;
     const studentName = "अतिथि";
-    let timerInterval = null;
-    let secondsLeft = 0;
-    let submitted = false;
-    let finalScore = 0;
-    let rankNumber = null;
+    let currentMarks = DEFAULT_MARKS, currentNegativeMarks = DEFAULT_NEGATIVE_MARKS;
+    const HISTORY_PREFIX = "FTE_TEST_HISTORY_V1_", ANSWER_CACHE_PREFIX = "FTE_ANSWER_CACHE_V1_";
+    const EXAM_CACHE_KEY = "FTE_EXAM_SETS_CACHE_V1", ACTIVE_TEST_KEY = "FTE_ACTIVE_TEST_V1";
+    const IDB_NAME = "FTE_LOCAL_TEST_CACHE_V2", IDB_STORE = "questionBundles";
+    let testEndsAt = 0, activeTestSaveTimer = null, examListLoading = false, startingTest = false;
+    let answerKeyPrefetchPromise = null, answerKeyPrefetchExamId = "";
 
-    // Marks और Negative Marks को पूरे टेस्ट में सुरक्षित रखना।
-    let currentMarks = DEFAULT_MARKS;
-    let currentNegativeMarks = DEFAULT_NEGATIVE_MARKS;
-
-    const HISTORY_PREFIX = "FTE_TEST_HISTORY_V1_";
-    const QUESTION_CACHE_PREFIX = "FTE_QUESTION_CACHE_V1_";
-    const ANSWER_CACHE_PREFIX = "FTE_ANSWER_CACHE_V1_";
-    const EXAM_CACHE_KEY = "FTE_EXAM_SETS_CACHE_V1";
-    const ACTIVE_TEST_KEY = "FTE_ACTIVE_TEST_V1";
-
-    let testEndsAt = 0;
-    let activeTestSaveTimer = null;
-    let examListLoading = false;
-    let startingTest = false;
-    let answerKeyPrefetchPromise = null;
-    let answerKeyPrefetchExamId = "";
+    function openQuestionDB() {
+      return new Promise((resolve, reject) => {
+        if (!("indexedDB" in window)) return reject(new Error("IndexedDB उपलब्ध नहीं है"));
+        const request = indexedDB.open(IDB_NAME, 1);
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains(IDB_STORE)) database.createObjectStore(IDB_STORE, { keyPath: "examId" });
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error("IndexedDB open failed"));
+      });
+    }
+    async function idbGet(examId) {
+      const database = await openQuestionDB();
+      return new Promise((resolve, reject) => {
+        const tx = database.transaction(IDB_STORE, "readonly");
+        const request = tx.objectStore(IDB_STORE).get(String(examId));
+        request.onsuccess = () => { resolve(request.result || null); database.close(); };
+        request.onerror = () => { reject(request.error); database.close(); };
+      });
+    }
+    async function idbPut(record) {
+      const database = await openQuestionDB();
+      return new Promise((resolve, reject) => {
+        const tx = database.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).put(record);
+        tx.oncomplete = () => { resolve(true); database.close(); };
+        tx.onerror = () => { reject(tx.error); database.close(); };
+        tx.onabort = () => { reject(tx.error || new Error("IndexedDB write aborted")); database.close(); };
+      });
+    }
+    async function idbDelete(examId) {
+      try {
+        const database = await openQuestionDB();
+        await new Promise((resolve, reject) => {
+          const tx = database.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).delete(String(examId));
+          tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+        });
+        database.close();
+      } catch (e) { console.warn("IndexedDB delete skipped:", e); }
+    }
 
     function safeReadJSON(key, fallback = null) {
-      try {
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : fallback;
-      } catch (error) {
-        console.warn("Local cache read error:", error);
-        return fallback;
-      }
+      try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+      catch (e) { console.warn("Local cache read error:", e); return fallback; }
     }
-
     function safeWriteJSON(key, value) {
-      try {
-        localStorage.setItem(key, JSON.stringify(value));
-        return true;
-      } catch (error) {
-        console.warn("Local cache write error:", error);
-        return false;
-      }
+      try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+      catch (e) { console.warn("Local cache write error:", e); return false; }
     }
-
-    function questionCacheKey(examId) {
-      return QUESTION_CACHE_PREFIX + String(examId || "");
-    }
-
-    function answerCacheKey(examId) {
-      return ANSWER_CACHE_PREFIX + String(examId || "");
-    }
-
+    function answerCacheKey(examId) { return ANSWER_CACHE_PREFIX + String(examId || ""); }
     function parseDurationMinutes(value, fallback = DEFAULT_DURATION_MINUTES) {
       if (typeof value === "number" && Number.isFinite(value) && value > 0) return value;
-      const raw = String(value ?? "").trim();
-      const match = raw.match(/\d+(?:\.\d+)?/);
+      const match = String(value ?? "").trim().match(/^\d+(?:\.\d+)?$/);
       if (!match) return fallback;
-      const minutes = Number(match[0]);
-      return Number.isFinite(minutes) && minutes > 0 ? minutes : fallback;
+      const n = Number(match[0]); return Number.isFinite(n) && n > 0 ? n : fallback;
     }
+    function parseScoreValue(value, fallback) { const n = Number(value); return Number.isFinite(n) && n >= 0 ? n : fallback; }
 
-    function parseScoreValue(value, fallback) {
-      const number = Number(value);
-      return Number.isFinite(number) && number >= 0 ? number : fallback;
+    async function saveQuestionCache(examId, data) {
+      const record = { examId: String(examId), savedAt: Date.now(), questions: data.questions, duration: data.duration, marks: data.marks, negativeMarks: data.negativeMarks, updatedAt: data.updatedAt || "" };
+      try { await idbPut(record); return true; }
+      catch (e) {
+        console.warn("IndexedDB save failed; using localStorage fallback:", e);
+        return safeWriteJSON("FTE_QUESTION_CACHE_V1_" + String(examId), record);
+      }
     }
-
-    function saveQuestionCache(examId, data) {
-      return safeWriteJSON(questionCacheKey(examId), {
-        savedAt: Date.now(),
-        questions: data.questions,
-        duration: data.duration,
-        marks: data.marks,
-        negativeMarks: data.negativeMarks
-      });
+    async function getQuestionCache(examId) {
+      try {
+        const record = await idbGet(examId);
+        if (record && Array.isArray(record.questions) && record.questions.length) return record;
+      } catch (e) { console.warn("IndexedDB read failed:", e); }
+      // Migrate old localStorage cache into IndexedDB when found.
+      const legacy = safeReadJSON("FTE_QUESTION_CACHE_V1_" + String(examId));
+      if (legacy && Array.isArray(legacy.questions) && legacy.questions.length) {
+        await saveQuestionCache(examId, legacy);
+        return legacy;
+      }
+      return null;
     }
-
-    function getQuestionCache(examId) {
-      const cached = safeReadJSON(questionCacheKey(examId));
-      return cached && Array.isArray(cached.questions) && cached.questions.length ? cached : null;
-    }
-
-    function saveAnswerCache(examId, keys) {
-      return safeWriteJSON(answerCacheKey(examId), {
-        savedAt: Date.now(),
-        answerKeys: keys
-      });
-    }
-
+    function saveAnswerCache(examId, keys) { return safeWriteJSON(answerCacheKey(examId), { savedAt: Date.now(), answerKeys: keys }); }
     function getAnswerCache(examId) {
       const cached = safeReadJSON(answerCacheKey(examId));
       return cached && Array.isArray(cached.answerKeys) ? cached.answerKeys : null;
     }
-
     function saveActiveTestState() {
       if (!currentExam || !questions.length || submitted) return;
-      safeWriteJSON(ACTIVE_TEST_KEY, {
-        examId: currentExam.id,
-        exam: currentExam.exam,
-        set: currentExam.set,
-        duration: currentExam.duration,
-        marks: currentMarks,
-        negativeMarks: currentNegativeMarks,
-        questions,
-        selectedAnswers,
-        currentIndex,
-        endsAt: testEndsAt,
-        savedAt: Date.now()
-      });
+      safeWriteJSON(ACTIVE_TEST_KEY, { examId: currentExam.id, exam: currentExam.exam, set: currentExam.set, duration: currentExam.duration, marks: currentMarks, negativeMarks: currentNegativeMarks, questions, selectedAnswers, currentIndex, endsAt: testEndsAt, savedAt: Date.now() });
     }
-
     function clearActiveTestState() {
       try { localStorage.removeItem(ACTIVE_TEST_KEY); } catch (_) {}
       if (activeTestSaveTimer) clearInterval(activeTestSaveTimer);
       activeTestSaveTimer = null;
     }
-
-    function historyStorageKey(examId) {
-      return HISTORY_PREFIX + String(examId || "");
-    }
-
+    function historyStorageKey(examId) { return HISTORY_PREFIX + String(examId || ""); }
     function getTestHistory(examId) {
-      try {
-        const value = JSON.parse(localStorage.getItem(historyStorageKey(examId)) || "[]");
-        return Array.isArray(value) ? value : [];
-      } catch (error) {
-        console.warn("Local history read error:", error);
-        return [];
-      }
+      try { const v = JSON.parse(localStorage.getItem(historyStorageKey(examId)) || "[]"); return Array.isArray(v) ? v : []; }
+      catch (e) { console.warn("History read error:", e); return []; }
     }
-
     function saveTestHistory(result) {
-      const attempts = getTestHistory(result.examId);
-      attempts.push(result);
-      try {
-        localStorage.setItem(historyStorageKey(result.examId), JSON.stringify(attempts));
-        return true;
-      } catch (error) {
-        console.warn("Local history save error:", error);
-        alert("फोन के browser storage में जगह उपलब्ध नहीं है। Result अभी स्क्रीन पर दिखेगा, लेकिन हिस्ट्री सेव नहीं हो सकी।");
-        return false;
-      }
+      const attempts = getTestHistory(result.examId); attempts.push(result);
+      try { localStorage.setItem(historyStorageKey(result.examId), JSON.stringify(attempts)); return true; }
+      catch (e) { alert("फोन के browser storage में जगह उपलब्ध नहीं है। Result स्क्रीन पर दिखेगा, लेकिन हिस्ट्री सेव नहीं हो सकी।"); return false; }
     }
-
     function showSavedResult(examId) {
-      const attempts = getTestHistory(examId);
-      const result = attempts[attempts.length - 1];
+      const attempts = getTestHistory(examId), result = attempts[attempts.length - 1];
       if (!result) return alert("इस टेस्ट का कोई पुराना Result नहीं मिला।");
       currentExam = { id: result.examId, exam: result.exam, set: result.set };
-      questions = result.questions || [];
-      answerKeys = result.answerKeys || [];
-      selectedAnswers = result.selectedAnswers || {};
-      currentMarks = parseScoreValue(result.marks, DEFAULT_MARKS);
-      currentNegativeMarks = parseScoreValue(result.negativeMarks, DEFAULT_NEGATIVE_MARKS);
-      finalScore = Number(result.score || 0);
-      rankNumber = null;
-      renderResult(true);
+      questions = result.questions || []; answerKeys = result.answerKeys || []; selectedAnswers = result.selectedAnswers || {};
+      currentMarks = parseScoreValue(result.marks, DEFAULT_MARKS); currentNegativeMarks = parseScoreValue(result.negativeMarks, DEFAULT_NEGATIVE_MARKS);
+      finalScore = Number(result.score || 0); rankNumber = null; renderResult(true);
     }
-
     function showOnly(screenId) {
       ["home-screen", "quiz-screen", "result-screen"].forEach(id => $(id).classList.add("hidden"));
-      $(screenId).classList.remove("hidden");
-      $("app-header").classList.toggle("hidden", screenId !== "home-screen");
+      $(screenId).classList.remove("hidden"); $("app-header").classList.toggle("hidden", screenId !== "home-screen");
     }
-
-    function escapeHTML(value) {
-      return String(value ?? "").replace(/[&<>"']/g, ch => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-      }[ch]));
-    }
-
+    function escapeHTML(value) { return String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch])); }
     function parseJsonField(value, fieldName) {
       if (Array.isArray(value)) return value;
-      if (typeof value === "string") {
-        try {
-          const parsed = JSON.parse(value);
-          if (Array.isArray(parsed)) return parsed;
-        } catch (_) {}
-      }
+      if (typeof value === "string") { try { const parsed = JSON.parse(value); if (Array.isArray(parsed)) return parsed; } catch (_) {} }
       throw new Error(`${fieldName} का डेटा सही JSON Array नहीं है।`);
     }
-
-    function optionLetter(index) {
-      return ["A", "B", "C", "D", "E"][index] || String(index + 1);
-    }
-
+    function optionLetter(i) { return ["A","B","C","D","E"][i] || String(i + 1); }
     function getQuestionOptionCount(q) {
-      const options = Array.isArray(q.options) ? q.options : [];
-      const storedCount = Number(q.optionCount);
-
-      if (storedCount === 4 || storedCount === 5) {
-        return storedCount;
-      }
-
-      // पुराने Firebase प्रश्नों के लिए स्वतः पहचान।
-      return String(options[4] ?? "").trim() !== "" ? 5 : 4;
+      const options = Array.isArray(q.options) ? q.options : [], count = Number(q.optionCount);
+      return count === 4 || count === 5 ? count : (String(options[4] ?? "").trim() ? 5 : 4);
     }
-
-    function isSkipOption(q, selected) {
-      return selected === "E" &&
-        String(q.optionEType || "ANSWER").toUpperCase() === "SKIP";
-    }
-
+    function isSkipOption(q, selected) { return selected === "E" && String(q.optionEType || "ANSWER").toUpperCase() === "SKIP"; }
     function normalizeAnswer(answer, options) {
-      const raw = String(answer ?? "").trim();
-      if (!raw) return "";
-      const upper = raw.toUpperCase();
-      if (/^[A-E]$/.test(upper)) return upper;
+      const raw = String(answer ?? "").trim(); if (!raw) return "";
+      const upper = raw.toUpperCase(); if (/^[A-E]$/.test(upper)) return upper;
       if (/^[1-5]$/.test(raw)) return optionLetter(Number(raw) - 1);
       const found = options.findIndex(opt => String(opt).trim().toLowerCase() === raw.toLowerCase());
       return found >= 0 ? optionLetter(found) : upper;
     }
 
-    // Statement, Matching और Assertion/Reason प्रश्नों का मूल formatting logic सुरक्षित रखा गया है।
+    // Existing matching / statement / assertion-reason formatting retained.
     function renderQuestionText(rawQuestion) {
-      const raw = String(rawQuestion ?? "").replace(/\r\n?/g, "\n").trim();
-      const escaped = escapeHTML(raw);
-
+      const raw = String(rawQuestion ?? "").replace(/\r\n?/g, "\n").trim(), escaped = escapeHTML(raw);
       const matchingHint = /(?:सूची\s*(?:[-–]?\s*[I1]|I|II)?|सुमेलित|मिलान\s*कीजिए|मिलाइए|मिलान\s*करें)/i.test(raw);
       if (matchingHint) {
-        const colonPos = raw.search(/[:：]/);
-        const searchFrom = colonPos >= 0 ? colonPos + 1 : 0;
+        const colonPos = raw.search(/[:：]/), searchFrom = colonPos >= 0 ? colonPos + 1 : 0;
         const firstItem = raw.slice(searchFrom).match(/\s*(?:[A-D]|[1-4])\s*[.)-]\s*/i);
-        const itemStart = /(?:^|,\s*)(?:[A-D]|[1-4])\s*[.)-]\s*/g;
-        const starts = [...raw.slice(searchFrom).matchAll(itemStart)];
+        const starts = [...raw.slice(searchFrom).matchAll(/(?:^|,\s*)(?:[A-D]|[1-4])\s*[.)-]\s*/g)];
         if (firstItem && starts.length >= 2) {
           const firstPos = searchFrom + firstItem.index + firstItem[0].search(/(?:[A-D]|[1-4])\s*[.)-]/i);
-          const intro = raw.slice(0, firstPos).replace(/[,:：\s]+$/, "").trim();
-          const body = raw.slice(firstPos).trim();
-          const chunks = body.split(/,\s*(?=(?:[A-D]|[1-4])\s*[.)-]\s*)/);
-          const left = [], right = [];
-          const label = "(?:[A-D]|[1-4])";
-          const rightLabel = "(?:[A-D]|[1-4]|iv|iii|ii|i|v)";
-          const pairRe = new RegExp("^(" + label + ")\\s*[.)-]\\s*([\\s\\S]*?)\\s*\\(\\s*(" + rightLabel + ")\\s*[.)-]\\s*([\\s\\S]*?)\\s*\\)$", "i");
-          for (const part of chunks) {
-            const m = part.trim().match(pairRe);
-            if (!m) { left.length = 0; right.length = 0; break; }
-            left.push(`<div class="matching-cell"><b>${escapeHTML(m[1])}.</b> ${escapeHTML(m[2].trim())}</div>`);
-            right.push(`<div class="matching-cell"><b>${escapeHTML(m[3])}.</b> ${escapeHTML(m[4].trim())}</div>`);
-          }
-          if (left.length >= 2 && left.length === right.length) {
-            return `${intro ? `<p class="mb-3 question-structured">${escapeHTML(intro)}</p>` : ""}
-              <div class="matching-grid"><div class="matching-cell matching-head">सूची-I</div><div class="matching-cell matching-head">सूची-II</div>
-              ${left.map((cell, i) => cell + right[i]).join("")}</div>`;
-          }
+          const intro = raw.slice(0, firstPos).replace(/[,:：\s]+$/, "").trim(), chunks = raw.slice(firstPos).trim().split(/,\s*(?=(?:[A-D]|[1-4])\s*[.)-]\s*)/);
+          const left = [], right = [], pairRe = new RegExp("^((?:[A-D]|[1-4]))\\s*[.)-]\\s*([\\s\\S]*?)\\s*\\(\\s*((?:[A-D]|[1-4]|iv|iii|ii|i|v))\\s*[.)-]\\s*([\\s\\S]*?)\\s*\\)$", "i");
+          for (const part of chunks) { const m = part.trim().match(pairRe); if (!m) { left.length = 0; right.length = 0; break; } left.push(`<div class="matching-cell"><b>${escapeHTML(m[1])}.</b> ${escapeHTML(m[2].trim())}</div>`); right.push(`<div class="matching-cell"><b>${escapeHTML(m[3])}.</b> ${escapeHTML(m[4].trim())}</div>`); }
+          if (left.length >= 2 && left.length === right.length) return `${intro ? `<p class="mb-3 question-structured">${escapeHTML(intro)}</p>` : ""}<div class="matching-grid"><div class="matching-cell matching-head">सूची-I</div><div class="matching-cell matching-head">सूची-II</div>${left.map((c,i)=>c+right[i]).join("")}</div>`;
         }
       }
-
-      const aPos = raw.search(/कथन\s*\(A\)\s*[:：-]/i);
-      const rMatch = /कारण\s*\(R\)\s*[:：-]/i;
+      const aPos = raw.search(/कथन\s*\(A\)\s*[:：-]/i), rMatch = /कारण\s*\(R\)\s*[:：-]/i;
       if (aPos >= 0) {
-        const afterA = raw.slice(aPos).match(/कथन\s*\(A\)\s*[:：-]/i);
-        const rPosRel = raw.slice(aPos + (afterA ? afterA[0].length : 0)).search(rMatch);
+        const afterA = raw.slice(aPos).match(/कथन\s*\(A\)\s*[:：-]/i), rPosRel = raw.slice(aPos + (afterA ? afterA[0].length : 0)).search(rMatch);
         if (rPosRel >= 0) {
-          const aStart = aPos + afterA[0].length;
-          const rPos = aStart + rPosRel;
-          const rHead = raw.slice(rPos).match(rMatch)[0];
-          const intro = raw.slice(0, aPos).trim();
-          const aText = raw.slice(aStart, rPos).trim();
-          const rText = raw.slice(rPos + rHead.length).trim();
-          return `${intro ? `<p class="mb-3 question-structured">${escapeHTML(intro)}</p>` : ""}
-            <div class="space-y-2">
-              <div class="rounded-lg border border-blue-200 bg-blue-50 p-3"><b>कथन (A)</b><p class="mt-1 question-structured">${escapeHTML(aText)}</p></div>
-              <div class="rounded-lg border border-amber-200 bg-amber-50 p-3"><b>कारण (R)</b><p class="mt-1 question-structured">${escapeHTML(rText)}</p></div>
-            </div>`;
+          const aStart = aPos + afterA[0].length, rPos = aStart + rPosRel, rHead = raw.slice(rPos).match(rMatch)[0];
+          const intro = raw.slice(0,aPos).trim(), aText = raw.slice(aStart,rPos).trim(), rText = raw.slice(rPos+rHead.length).trim();
+          return `${intro ? `<p class="mb-3 question-structured">${escapeHTML(intro)}</p>` : ""}<div class="space-y-2"><div class="rounded-lg border border-blue-200 bg-blue-50 p-3"><b>कथन (A)</b><p class="mt-1 question-structured">${escapeHTML(aText)}</p></div><div class="rounded-lg border border-amber-200 bg-amber-50 p-3"><b>कारण (R)</b><p class="mt-1 question-structured">${escapeHTML(rText)}</p></div></div>`;
         }
       }
-
       const statementHint = /कथन|स्थलों\s*पर\s*विचार|तत्वों\s*में\s*से|निम्नलिखित\s*(?:स्थलों|तत्वों|बिंदुओं)|statements/i.test(raw);
       if (statementHint) {
-        const markerRe = /\(\s*(?:\d{1,2}|iv|iii|ii|i|v)\s*\)|(?:^|[\s:])([1-9])\s*[-.)]\s+/gim;
-        const marks = [...raw.matchAll(markerRe)];
+        const marks = [...raw.matchAll(/\(\s*(?:\d{1,2}|iv|iii|ii|i|v)\s*\)|(?:^|[\s:])([1-9])\s*[-.)]\s+/gim)];
         if (marks.length >= 2) {
-          const first = marks[0].index + (marks[0][0].match(/^\s/) ? marks[0][0].search(/\S/) : 0);
-          const intro = raw.slice(0, first).replace(/[:：\s]+$/, "").trim();
-          const body = raw.slice(first);
-          const chunks = body.split(/(?=\(\s*(?:\d{1,2}|iv|iii|ii|i|v)\s*\)|(?:^|[\s:])[1-9]\s*[-.)]\s+)/im).filter(x => x.trim());
-          if (chunks.length >= 2) {
-            return `${intro ? `<p class="mb-3 question-structured">${escapeHTML(intro)}</p>` : ""}
-              <div class="space-y-2">${chunks.map(x => `<div class="statement-item">${escapeHTML(x.trim())}</div>`).join("")}</div>`;
-          }
+          const first = marks[0].index + (marks[0][0].match(/^\s/) ? marks[0][0].search(/\S/) : 0), intro = raw.slice(0,first).replace(/[:：\s]+$/,"").trim();
+          const chunks = raw.slice(first).split(/(?=\(\s*(?:\d{1,2}|iv|iii|ii|i|v)\s*\)|(?:^|[\s:])[1-9]\s*[-.)]\s+)/im).filter(x=>x.trim());
+          if (chunks.length >= 2) return `${intro ? `<p class="mb-3 question-structured">${escapeHTML(intro)}</p>` : ""}<div class="space-y-2">${chunks.map(x=>`<div class="statement-item">${escapeHTML(x.trim())}</div>`).join("")}</div>`;
         }
       }
       return `<div class="question-structured">${escaped}</div>`;
     }
-
-    function optionTextForAnswer(answer, options) {
-      return /^[A-E]$/.test(answer) ? (options[answer.charCodeAt(0) - 65] || "") : "";
-    }
-
-    function showHomeError(message) {
-      $("home-error").textContent = message;
-      $("home-error").classList.remove("hidden");
-    }
+    function optionTextForAnswer(answer, options) { return /^[A-E]$/.test(answer) ? (options[answer.charCodeAt(0)-65] || "") : ""; }
+    function showHomeError(message) { $("home-error").textContent = message; $("home-error").classList.remove("hidden"); }
 
     function renderExamButtons() {
-      const list = $("exam-list");
-      const grouped = new Map();
-
-      examSets.forEach((item, index) => {
-        const examName = item.exam || "अन्य परीक्षा";
-        if (!grouped.has(examName)) grouped.set(examName, []);
-        grouped.get(examName).push({ ...item, index });
-      });
-
-      list.innerHTML = [...grouped.entries()].map(([examName, sets], groupIndex) => `
+      const list = $("exam-list"), grouped = new Map();
+      examSets.forEach((item,index)=>{ const name=item.exam||"अन्य परीक्षा"; if(!grouped.has(name))grouped.set(name,[]); grouped.get(name).push({...item,index}); });
+      list.innerHTML = [...grouped.entries()].map(([examName,sets,],groupIndex)=>`
         <article class="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <button type="button" data-exam-toggle="${groupIndex}"
-            aria-expanded="${groupIndex === 0 ? "true" : "false"}"
-            class="flex w-full items-center justify-between gap-3 bg-slate-50 p-4 text-left hover:bg-blue-50">
-            <span class="min-w-0">
-              <span class="block font-bold text-slate-800">${escapeHTML(examName)}</span>
-              <span class="mt-1 block text-xs text-slate-500">${sets.length} Set उपलब्ध</span>
-            </span>
-            <span class="text-lg font-bold text-blue-700">${groupIndex === 0 ? "−" : "+"}</span>
+          <button type="button" data-exam-toggle="${groupIndex}" aria-expanded="${groupIndex===0?"true":"false"}" class="flex w-full items-center justify-between gap-3 bg-slate-50 p-4 text-left hover:bg-blue-50">
+            <span class="min-w-0"><span class="block font-bold text-slate-800">${escapeHTML(examName)}</span><span class="mt-1 block text-xs text-slate-500">${sets.length} Set उपलब्ध</span></span><span class="text-lg font-bold text-blue-700">${groupIndex===0?"−":"+"}</span>
           </button>
-          <div data-exam-panel="${groupIndex}" class="${groupIndex === 0 ? "" : "hidden"} space-y-3 border-t border-slate-100 p-3">
-            ${sets.map(item => {
-              const attempts = getTestHistory(item.id).length;
-              return `
-                <div class="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center">
-                  <div class="min-w-0">
-                    <h4 class="font-semibold">${escapeHTML(item.set || "मुख्य Set")}</h4>
-                    <p class="mt-1 text-xs text-slate-500">${item.questionCount || "प्रश्न"} प्रश्न · ${parseDurationMinutes(item.duration)} मिनट</p>
-                  </div>
-                  <div class="flex flex-wrap items-center gap-2">
-                    ${attempts ? `<span class="rounded-lg bg-green-50 px-3 py-2 text-xs font-bold text-green-700">✓ टेस्ट पूरा · ${attempts} प्रयास</span><button data-view-result="${escapeHTML(item.id)}" class="rounded-lg bg-slate-700 px-3 py-2.5 text-xs font-bold text-white">Result देखें</button>` : ""}
-                    <button data-start-index="${item.index}" class="shrink-0 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700">${attempts ? "Retry Test" : "Start Test"}</button>
-                  </div>
-                </div>
-              `;
-            }).join("")}
+          <div data-exam-panel="${groupIndex}" class="${groupIndex===0?"":"hidden"} space-y-3 border-t border-slate-100 p-3">
+            ${sets.map(item=>{const attempts=getTestHistory(item.id).length;return `<div class="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center"><div class="min-w-0"><h4 class="font-semibold">${escapeHTML(item.set||"मुख्य Set")}</h4><p class="mt-1 text-xs text-slate-500">${item.questionCount||"प्रश्न"} प्रश्न · ${parseDurationMinutes(item.duration)} मिनट</p></div><div class="flex flex-wrap items-center gap-2">${attempts?`<span class="rounded-lg bg-green-50 px-3 py-2 text-xs font-bold text-green-700">✓ टेस्ट पूरा · ${attempts} प्रयास</span><button data-view-result="${escapeHTML(item.id)}" class="rounded-lg bg-slate-700 px-3 py-2.5 text-xs font-bold text-white">Result देखें</button>`:""}<button data-start-index="${item.index}" class="shrink-0 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700">${attempts?"Retry Test":"Start Test"}</button></div></div>`;}).join("")}
           </div>
-        </article>
-      `).join("");
+        </article>`).join("");
 
-      // Deleted sets की history Live Test List से अलग Archive में दिखाएँ।
-      const activeIds = new Set(examSets.map(item => String(item.id)));
-      const archivedHistory = [];
-
-      try {
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i);
-          if (!key || !key.startsWith(HISTORY_PREFIX)) continue;
-
-          const examId = key.slice(HISTORY_PREFIX.length);
-          if (activeIds.has(examId)) continue;
-
-          const attempts = getTestHistory(examId);
-          if (attempts.length) {
-            const last = attempts[attempts.length - 1];
-            archivedHistory.push({
-              id: examId,
-              exam: last.exam || "पुरानी परीक्षा",
-              set: last.set || "",
-              count: attempts.length
-            });
-          }
-        }
-      } catch (error) {
-        console.warn("Archived history error:", error);
-      }
-
-      if (archivedHistory.length) {
-        list.innerHTML += `
-          <div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
-            <h3 class="mb-3 font-bold text-amber-900">📚 पुराने हटाए गए Sets की History</h3>
-            <div class="space-y-2">
-              ${archivedHistory.map(item => `
-                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-3">
-                  <div>
-                    <p class="font-semibold">${escapeHTML(item.exam)}${item.set ? " — " + escapeHTML(item.set) : ""}</p>
-                    <p class="text-xs text-green-700">✓ टेस्ट पूरा · ${item.count} प्रयास</p>
-                  </div>
-                  <button data-view-result="${escapeHTML(item.id)}" class="rounded-lg bg-slate-700 px-3 py-2 text-xs font-bold text-white">Result देखें</button>
-                </div>
-              `).join("")}
-            </div>
-          </div>
-        `;
-      }
-
-      list.querySelectorAll("[data-exam-toggle]").forEach(button => {
-        button.addEventListener("click", () => {
-          const id = button.dataset.examToggle;
-          const panel = list.querySelector(`[data-exam-panel="${id}"]`);
-          const isOpen = !panel.classList.contains("hidden");
-          panel.classList.toggle("hidden", isOpen);
-          button.setAttribute("aria-expanded", String(!isOpen));
-          button.querySelector("span:last-child").textContent = isOpen ? "+" : "−";
-        });
-      });
-
-      list.querySelectorAll("[data-start-index]").forEach(button => {
-        button.addEventListener("click", () => startTest(Number(button.dataset.startIndex)));
-      });
-
-      list.querySelectorAll("[data-view-result]").forEach(button => {
-        button.addEventListener("click", () => showSavedResult(button.dataset.viewResult));
-      });
+      const activeIds=new Set(examSets.map(x=>String(x.id))), archived=[];
+      try { for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(!key||!key.startsWith(HISTORY_PREFIX))continue;const id=key.slice(HISTORY_PREFIX.length);if(activeIds.has(id))continue;const attempts=getTestHistory(id);if(attempts.length){const last=attempts[attempts.length-1];archived.push({id,exam:last.exam||"पुरानी परीक्षा",set:last.set||"",count:attempts.length});}} } catch(e){console.warn(e);}
+      if(archived.length) list.innerHTML+=`<div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4"><h3 class="mb-3 font-bold text-amber-900">📚 पुराने हटाए गए Sets की History</h3><div class="space-y-2">${archived.map(x=>`<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-3"><div><p class="font-semibold">${escapeHTML(x.exam)}${x.set?" — "+escapeHTML(x.set):""}</p><p class="text-xs text-green-700">✓ टेस्ट पूरा · ${x.count} प्रयास</p></div><button data-view-result="${escapeHTML(x.id)}" class="rounded-lg bg-slate-700 px-3 py-2 text-xs font-bold text-white">Result देखें</button></div>`).join("")}</div></div>`;
+      list.querySelectorAll("[data-exam-toggle]").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.examToggle,p=list.querySelector(`[data-exam-panel="${id}"]`),open=!p.classList.contains("hidden");p.classList.toggle("hidden",open);b.setAttribute("aria-expanded",String(!open));b.querySelector("span:last-child").textContent=open?"+":"−";}));
+      list.querySelectorAll("[data-start-index]").forEach(b=>b.addEventListener("click",()=>startTest(Number(b.dataset.startIndex))));
+      list.querySelectorAll("[data-view-result]").forEach(b=>b.addEventListener("click",()=>showSavedResult(b.dataset.viewResult)));
     }
-
-    // सूची के लिए अब सभी प्रश्न डाउनलोड नहीं होते।
-    // केवल exam_catalog/all_sets का हल्का metadata पढ़ा जाता है।
-    const CATALOG_COLLECTION = "exam_catalog";
-    const CATALOG_DOCUMENT_ID = "all_sets";
 
     function normalizeExamCatalog(items) {
-      if (!Array.isArray(items)) return [];
-      return items.map(item => ({
-        id: String(item.id || ""),
-        exam: String(item.exam || item.id || "पुरानी परीक्षा"),
-        set: String(item.set || ""),
-        questionCount: Number(item.questionCount || 0),
-        duration: parseDurationMinutes(item.duration),
-        marks: parseScoreValue(item.marks, DEFAULT_MARKS),
-        negativeMarks: parseScoreValue(item.negativeMarks, DEFAULT_NEGATIVE_MARKS),
-        updatedAt: String(item.updatedAt || "")
-      })).filter(item => item.id);
+      if(!Array.isArray(items))return [];
+      return items.map(x=>({id:String(x.id||""),exam:String(x.exam||x.id||"पुरानी परीक्षा"),set:String(x.set||""),questionCount:Number(x.questionCount||0),duration:parseDurationMinutes(x.duration),marks:parseScoreValue(x.marks,DEFAULT_MARKS),negativeMarks:parseScoreValue(x.negativeMarks,DEFAULT_NEGATIVE_MARKS),updatedAt:String(x.updatedAt||"")})).filter(x=>x.id);
     }
-
-    function readCatalogDocument(snapshot) {
-      if (!snapshot || !snapshot.exists()) return null;
-      const data = snapshot.data() || {};
-      let sets = data.sets;
-
-      if (typeof sets === "string") {
-        try { sets = JSON.parse(sets); }
-        catch (error) {
-          throw new Error("Exam Catalog का JSON सही नहीं है। Apps Script से दोबारा Sync करें।");
-        }
-      }
-
-      if (!Array.isArray(sets)) {
-        throw new Error("Exam Catalog में Sets की सूची नहीं मिली। Apps Script से Sync Questions चलाएँ।");
-      }
-      return normalizeExamCatalog(sets);
-    }
-
     function applyExamCatalog(items) {
-      examSets = normalizeExamCatalog(items);
-      safeWriteJSON(EXAM_CACHE_KEY, examSets);
-
-      if (!examSets.length) {
-        $("exam-list").innerHTML =
-          '<p class="rounded-xl bg-amber-50 p-4 text-center text-sm text-amber-800">अभी कोई टेस्ट उपलब्ध नहीं है। Google Sheet से Firebase Sync करें।</p>';
-      } else {
-        renderExamButtons();
-      }
+      examSets=normalizeExamCatalog(items); safeWriteJSON(EXAM_CACHE_KEY,examSets);
+      if(!examSets.length)$("exam-list").innerHTML='<p class="rounded-xl bg-amber-50 p-4 text-center text-sm text-amber-800">अभी कोई टेस्ट उपलब्ध नहीं है। Google Sheet से Firebase Sync करें।</p>';
+      else renderExamButtons();
     }
-
-    async function loadExamSets(force = false) {
-      if (examListLoading) return;
-      examListLoading = true;
-
-      const list = $("exam-list");
-      $("home-error").classList.add("hidden");
-      $("refresh-btn").disabled = true;
-
-      // सबसे पहले फोन के localStorage से सूची दिखाएँ।
-      const localCatalog = safeReadJSON(EXAM_CACHE_KEY, []);
-      if ((!examSets.length || force) && Array.isArray(localCatalog) && localCatalog.length) {
-        examSets = normalizeExamCatalog(localCatalog);
-        renderExamButtons();
-      }
-
-      if (!examSets.length) {
-        list.innerHTML =
-          '<p class="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">परीक्षा सूची लोड हो रही है...</p>';
-      } else {
-        const oldStatus = $("sync-status");
-        if (oldStatus) oldStatus.remove();
-        list.insertAdjacentHTML(
-          "afterbegin",
-          '<p id="sync-status" class="mb-3 rounded-lg bg-blue-50 p-3 text-center text-xs text-blue-700">सूची अपडेट हो रही है...</p>'
-        );
-      }
-
+    async function loadExamSets(force=false) {
+      if(examListLoading)return; examListLoading=true;
+      const list=$("exam-list"); $("home-error").classList.add("hidden"); $("refresh-btn").disabled=true;
+      const local=safeReadJSON(EXAM_CACHE_KEY,[]);
+      if((!examSets.length||force)&&Array.isArray(local)&&local.length){examSets=normalizeExamCatalog(local);renderExamButtons();}
+      if(!examSets.length)list.innerHTML='<p class="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">परीक्षा सूची लोड हो रही है...</p>';
+      else {const old=$("sync-status");if(old)old.remove();list.insertAdjacentHTML("afterbegin",'<p id="sync-status" class="mb-3 rounded-lg bg-blue-50 p-3 text-center text-xs text-blue-700">सूची अपडेट हो रही है...</p>');}
       try {
-        // Firestore की persistent cache में catalog हो तो server का इंतजार किए बिना दिखाएँ।
-        try {
-          const cachedSnapshot = await getDocFromCache(
-            doc(db, CATALOG_COLLECTION, CATALOG_DOCUMENT_ID)
-          );
-          const cachedItems = readCatalogDocument(cachedSnapshot);
-          if (cachedItems) applyExamCatalog(cachedItems);
-        } catch (cacheError) {
-          // पहली बार खुलने पर cache खाली होना सामान्य है।
-          console.info("Catalog Firestore cache not available yet:", cacheError);
-        }
-
-        // Server से केवल छोटा catalog document आता है।
-        // REST fresh-read SDK के "client is offline" failure से अलग रास्ता देता है।
-        const freshCatalogData = await getFreshFirestoreData(
-          CATALOG_COLLECTION,
-          CATALOG_DOCUMENT_ID,
-          4500
-        );
-
-        let freshCatalog = freshCatalogData.sets;
-        if (typeof freshCatalog === "string") {
-          try { freshCatalog = JSON.parse(freshCatalog); }
-          catch (_) { throw new Error("Exam Catalog का JSON सही नहीं है। Apps Script से दोबारा Sync करें।"); }
-        }
-
-        if (!Array.isArray(freshCatalog)) {
-          throw new Error(
-            "नई Exam Catalog सूची Firebase में नहीं मिली। Google Sheet से Firebase → Sync Questions चलाएँ।"
-          );
-        }
-
-        freshCatalog = normalizeExamCatalog(freshCatalog);
-        applyExamCatalog(freshCatalog);
-
-      } catch (error) {
-        console.warn("Exam catalog refresh failed:", error);
-
-        const offlineExams = safeReadJSON(EXAM_CACHE_KEY, []);
-        if (Array.isArray(offlineExams) && offlineExams.length) {
-          examSets = normalizeExamCatalog(offlineExams);
-          renderExamButtons();
-          showHomeError(
-            "अभी Firebase से नई सूची नहीं मिली। फोन में सेव सूची दिखाई जा रही है। इंटरनेट आने पर Refresh करें।"
-          );
-        } else {
-          examSets = [];
-          list.innerHTML = "";
-          showHomeError(
-            (error && error.message) ||
-            "Firebase से परीक्षा सूची लोड नहीं हुई। Apps Script में Sync Questions चलाएँ।"
-          );
-        }
-      } finally {
-        const status = $("sync-status");
-        if (status) status.remove();
-        $("refresh-btn").disabled = false;
-        examListLoading = false;
-      }
+        try { const snap=await getDocFromCache(doc(db,CATALOG_COLLECTION,CATALOG_DOCUMENT_ID)); if(snap.exists()){let items=snap.data().sets;if(typeof items==="string")items=JSON.parse(items);if(Array.isArray(items))applyExamCatalog(items);} } catch(e){console.info("Firestore local catalog cache empty:",e);}
+        const data=await getFreshFirestoreData(CATALOG_COLLECTION,CATALOG_DOCUMENT_ID,7000);
+        let sets=data.sets;if(typeof sets==="string"){try{sets=JSON.parse(sets);}catch(_){throw new Error("Catalog JSON गलत है। Apps Script से Sync करें।");}}
+        if(!Array.isArray(sets))throw new Error("Firebase Catalog नहीं मिला। Apps Script में Sync Questions चलाएँ।");
+        applyExamCatalog(sets);
+      } catch(e) {
+        console.warn("Catalog refresh failed:",e);
+        const offline=safeReadJSON(EXAM_CACHE_KEY,[]);
+        if(Array.isArray(offline)&&offline.length){examSets=normalizeExamCatalog(offline);renderExamButtons();showHomeError("अभी CDN/Firebase से नई सूची नहीं मिली। फोन में सेव सूची दिखाई जा रही है।");}
+        else {examSets=[];list.innerHTML="";showHomeError(e.message||"परीक्षा सूची लोड नहीं हुई।");}
+      } finally {const s=$("sync-status");if(s)s.remove();$("refresh-btn").disabled=false;examListLoading=false;}
     }
 
-    function startAnswerKeyPrefetch(examId, minCount = 0) {
-      const prefetchId = String(examId);
-      if (answerKeyPrefetchPromise && answerKeyPrefetchExamId === prefetchId) {
-        return answerKeyPrefetchPromise;
-      }
-      answerKeyPrefetchExamId = prefetchId;
-      answerKeyPrefetchPromise = getFreshFirestoreData("exam_answer_keys", examId, 8000)
-        .then(data => {
-          const freshKeys = parseJsonField(data.answerKeys, "Answer Keys");
-          const expected = minCount || (currentExam && String(currentExam.id) === prefetchId ? questions.length : 0);
-          if (!expected || freshKeys.length >= expected) {
-            saveAnswerCache(examId, freshKeys);
-            if (currentExam && String(currentExam.id) === prefetchId) {
-              answerKeys = freshKeys;
-            }
-          }
-          return freshKeys;
-        })
-        .catch(error => {
-          console.info("Background answer-key prefetch skipped:", error);
-          return null;
-        });
+    function startAnswerKeyPrefetch(examId,minCount=0) {
+      const id=String(examId);
+      if(answerKeyPrefetchPromise&&answerKeyPrefetchExamId===id)return answerKeyPrefetchPromise;
+      answerKeyPrefetchExamId=id;
+      answerKeyPrefetchPromise=getFreshFirestoreData("exam_answer_keys",examId,8000).then(data=>{
+        const keys=parseJsonField(data.answerKeys,"Answer Keys"),expected=minCount||(currentExam&&String(currentExam.id)===id?questions.length:0);
+        if(!expected||keys.length>=expected){saveAnswerCache(examId,keys);if(currentExam&&String(currentExam.id)===id)answerKeys=keys;}
+        return keys;
+      }).catch(e=>{console.info("Answer key prefetch skipped:",e);return null;});
       return answerKeyPrefetchPromise;
     }
 
     async function startTest(index) {
-      if (startingTest) return;
-
-      const selectedExam = examSets[index];
-      if (!selectedExam) {
-        alert("यह टेस्ट सूची में उपलब्ध नहीं है।");
-        return;
-      }
-
-      startingTest = true;
-      currentExam = { ...selectedExam };
-      document.querySelectorAll("[data-start-index]").forEach(btn => { btn.disabled = true; });
-
-      $("quiz-title").textContent = `${currentExam.exam}${currentExam.set ? " — " + currentExam.set : ""}`;
-      $("quiz-subtitle").textContent = "प्रश्न तैयार हो रहे हैं...";
-      $("question-card").innerHTML = `
-        <div class="py-12 text-center">
-          <div class="text-3xl animate-pulse">⏳</div>
-          <p class="mt-3 font-bold text-blue-700">परीक्षा लोड हो रही है...</p>
-          <p class="mt-1 text-sm text-slate-500">कृपया प्रतीक्षा करें।</p>
-        </div>`;
-      $("timer-wrap").classList.add("hidden");
-      $("next-btn").disabled = true;
-      $("submit-btn").disabled = true;
-      showOnly("quiz-screen");
-
+      if(startingTest)return; const selected=examSets[index]; if(!selected)return alert("यह टेस्ट सूची में उपलब्ध नहीं है।");
+      startingTest=true; currentExam={...selected}; document.querySelectorAll("[data-start-index]").forEach(b=>b.disabled=true);
+      $("quiz-title").textContent=`${currentExam.exam}${currentExam.set?" — "+currentExam.set:""}`;$("quiz-subtitle").textContent="प्रश्न तैयार हो रहे हैं...";
+      $("question-card").innerHTML='<div class="py-12 text-center"><div class="text-3xl animate-pulse">⏳</div><p class="mt-3 font-bold text-blue-700">परीक्षा लोड हो रही है...</p><p class="mt-1 text-sm text-slate-500">कृपया प्रतीक्षा करें।</p></div>';
+      $("timer-wrap").classList.add("hidden");$("next-btn").disabled=true;$("submit-btn").disabled=true;showOnly("quiz-screen");
       try {
-        const examId = currentExam.id;
-        let testData = getQuestionCache(examId);
-        let loadedFromCache = Boolean(testData);
-        answerKeys = getAnswerCache(examId) || [];
-
-        // नए छात्र के लिए Questions और Answer Keys समानांतर (parallel) मँगवाएँ ताकि सबमिट 1–2 सेकंड में हो।
-        const keyPrefetch = !answerKeys.length
-          ? startAnswerKeyPrefetch(examId, Number(currentExam.questionCount || 0))
-          : Promise.resolve(answerKeys);
-
-        if (testData) {
-          getFreshFirestoreData("exam_sets", examId, 5000).then(data => {
-            const freshQuestions = parseJsonField(data.questions, "Questions");
-            if (!freshQuestions.length) return;
-            const freshData = {
-              questions: freshQuestions,
-              duration: parseDurationMinutes(
-                data.duration,
-                currentExam.duration || DEFAULT_DURATION_MINUTES
-              ),
-              marks: parseScoreValue(data.marks, DEFAULT_MARKS),
-              negativeMarks: parseScoreValue(data.negativeMarks, DEFAULT_NEGATIVE_MARKS)
-            };
-            saveQuestionCache(examId, freshData);
-          }).catch(error => {
-            console.info("Background fresh question refresh skipped:", error);
-          });
+        const id=currentExam.id; let data=await getQuestionCache(id); const fromCache=Boolean(data); answerKeys=getAnswerCache(id)||[];
+        const keyPromise=!answerKeys.length?startAnswerKeyPrefetch(id,Number(currentExam.questionCount||0)):Promise.resolve(answerKeys);
+        if(data) {
+          // Stale-while-revalidate: cached questions open first; fresh CDN data updates IndexedDB in background.
+          getFreshFirestoreData("exam_sets",id,7000).then(fresh=>{
+            const qs=parseJsonField(fresh.questions,"Questions");if(!qs.length)return;
+            return saveQuestionCache(id,{questions:qs,duration:parseDurationMinutes(fresh.duration,currentExam?.duration||DEFAULT_DURATION_MINUTES),marks:parseScoreValue(fresh.marks,DEFAULT_MARKS),negativeMarks:parseScoreValue(fresh.negativeMarks,DEFAULT_NEGATIVE_MARKS),updatedAt:fresh.updatedAt||""});
+          }).catch(e=>console.info("Background CDN refresh skipped:",e));
+        } else {
+          const fresh=await getFreshFirestoreData("exam_sets",id,9000), qs=parseJsonField(fresh.questions,"Questions");
+          if(!qs.length)throw new Error("इस Set में कोई प्रश्न नहीं है।");
+          data={questions:qs,duration:parseDurationMinutes(fresh.duration,currentExam.duration||DEFAULT_DURATION_MINUTES),marks:parseScoreValue(fresh.marks,DEFAULT_MARKS),negativeMarks:parseScoreValue(fresh.negativeMarks,DEFAULT_NEGATIVE_MARKS),updatedAt:fresh.updatedAt||""};
+          await saveQuestionCache(id,data);
         }
-
-        if (!testData) {
-          const data = await getFreshFirestoreData("exam_sets", examId, 6000);
-
-          const freshQuestions = parseJsonField(data.questions, "Questions");
-          if (!freshQuestions.length) throw new Error("इस Set में कोई प्रश्न नहीं है।");
-
-          testData = {
-            questions: freshQuestions,
-            duration: parseDurationMinutes(
-              data.duration,
-              currentExam.duration || DEFAULT_DURATION_MINUTES
-            ),
-            marks: parseScoreValue(data.marks, DEFAULT_MARKS),
-            negativeMarks: parseScoreValue(data.negativeMarks, DEFAULT_NEGATIVE_MARKS)
-          };
-          saveQuestionCache(examId, testData);
-        }
-
-        if (!Array.isArray(testData.questions) || !testData.questions.length) {
-          throw new Error("इस Set के सेव प्रश्न सही नहीं हैं। Refresh करके दोबारा कोशिश करें।");
-        }
-
-        questions = testData.questions;
-        currentExam.duration = parseDurationMinutes(testData.duration, currentExam.duration || DEFAULT_DURATION_MINUTES);
-        currentMarks = parseScoreValue(testData.marks, DEFAULT_MARKS);
-        currentNegativeMarks = parseScoreValue(testData.negativeMarks, DEFAULT_NEGATIVE_MARKS);
-        selectedAnswers = {};
-        currentIndex = 0;
-        submitted = false;
-        clearActiveTestState();
-
-        keyPrefetch.then(keys => {
-          if (Array.isArray(keys) && keys.length >= questions.length && currentExam && String(currentExam.id) === String(examId)) {
-            answerKeys = keys;
-            saveAnswerCache(examId, keys);
-          }
-        }).catch(() => {});
-
-        $("quiz-title").textContent = `${currentExam.exam}${currentExam.set ? " — " + currentExam.set : ""}`;
-        $("quiz-subtitle").textContent = `सही उत्तर: +${currentMarks} अंक · गलत उत्तर: -${currentNegativeMarks} अंक${loadedFromCache ? " · फोन के Cache से" : ""}`;
-        $("timer-wrap").classList.remove("hidden");
-        $("next-btn").disabled = false;
-        $("submit-btn").disabled = false;
-
-        startTimer(currentExam.duration * 60);
-        renderQuestion();
-        saveActiveTestState();
-        activeTestSaveTimer = setInterval(saveActiveTestState, 15000);
-
-      } catch (error) {
-        console.error("Test start error:", error);
-        clearActiveTestState();
-        showOnly("home-screen");
-        alert("परीक्षा शुरू नहीं हो सकी।\n" + (error.message || "कृपया इंटरनेट चालू करके दोबारा कोशिश करें।"));
-      } finally {
-        startingTest = false;
-        document.querySelectorAll("[data-start-index]").forEach(btn => { btn.disabled = false; });
-      }
+        if(!Array.isArray(data.questions)||!data.questions.length)throw new Error("इस Set के सेव प्रश्न सही नहीं हैं।");
+        questions=data.questions;currentExam.duration=parseDurationMinutes(data.duration,currentExam.duration||DEFAULT_DURATION_MINUTES);
+        currentMarks=parseScoreValue(data.marks,DEFAULT_MARKS);currentNegativeMarks=parseScoreValue(data.negativeMarks,DEFAULT_NEGATIVE_MARKS);
+        selectedAnswers={};currentIndex=0;submitted=false;clearActiveTestState();
+        keyPromise.then(keys=>{if(Array.isArray(keys)&&keys.length>=questions.length&&currentExam&&String(currentExam.id)===String(id)){answerKeys=keys;saveAnswerCache(id,keys);}}).catch(()=>{});
+        $("quiz-title").textContent=`${currentExam.exam}${currentExam.set?" — "+currentExam.set:""}`;
+        $("quiz-subtitle").textContent=`सही उत्तर: +${currentMarks} अंक · गलत उत्तर: -${currentNegativeMarks} अंक${fromCache?" · IndexedDB Cache से":""}`;
+        $("timer-wrap").classList.remove("hidden");$("next-btn").disabled=false;$("submit-btn").disabled=false;
+        startTimer(currentExam.duration*60);renderQuestion();saveActiveTestState();activeTestSaveTimer=setInterval(saveActiveTestState,15000);
+      } catch(e) {console.error("Test start error:",e);clearActiveTestState();showOnly("home-screen");alert("परीक्षा शुरू नहीं हो सकी।\n"+(e.message||"इंटरनेट चालू करके दोबारा कोशिश करें।"));}
+      finally {startingTest=false;document.querySelectorAll("[data-start-index]").forEach(b=>b.disabled=false);}
     }
 
-    function startTimer(totalSeconds, existingEndsAt = 0) {
-      clearInterval(timerInterval);
-      testEndsAt = existingEndsAt > Date.now()
-        ? existingEndsAt
-        : Date.now() + totalSeconds * 1000;
-
-      updateTimerFromDeadline();
-
-      timerInterval = setInterval(() => {
-        updateTimerFromDeadline();
-        if (secondsLeft <= 0) {
-          clearInterval(timerInterval);
-          submitTest(true);
-        }
-      }, 1000);
+    function startTimer(totalSeconds,existingEndsAt=0) {
+      clearInterval(timerInterval);testEndsAt=existingEndsAt>Date.now()?existingEndsAt:Date.now()+totalSeconds*1000;updateTimerFromDeadline();
+      timerInterval=setInterval(()=>{updateTimerFromDeadline();if(secondsLeft<=0){clearInterval(timerInterval);submitTest(true);}},1000);
     }
-
-    function updateTimerFromDeadline() {
-      secondsLeft = Math.max(0, Math.ceil((testEndsAt - Date.now()) / 1000));
-      updateTimer();
-    }
-
-    function updateTimer() {
-      const mins = Math.floor(secondsLeft / 60).toString().padStart(2, "0");
-      const secs = (secondsLeft % 60).toString().padStart(2, "0");
-      $("timer").textContent = `${mins}:${secs}`;
-      $("timer-wrap").classList.toggle("bg-red-100", secondsLeft <= 60);
-    }
-
+    function updateTimerFromDeadline(){secondsLeft=Math.max(0,Math.ceil((testEndsAt-Date.now())/1000));updateTimer();}
+    function updateTimer(){const m=Math.floor(secondsLeft/60).toString().padStart(2,"0"),s=(secondsLeft%60).toString().padStart(2,"0");$("timer").textContent=`${m}:${s}`;$("timer-wrap").classList.toggle("bg-red-100",secondsLeft<=60);}
     function normalizeImageUrl(url) {
-      let raw = String(url ?? "").trim();
-      if (!raw) return "";
-      raw = raw.replace(/&amp;/g, "&");
-
-      const fileMatch = raw.match(/drive\.google\.com\/file\/d\/([^/?#]+)/i);
-      if (fileMatch) {
-        return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileMatch[1])}&sz=w1000`;
-      }
-
-      if (/drive\.google\.com/i.test(raw)) {
-        const idMatch = raw.match(/[?&]id=([^&]+)/i);
-        if (idMatch) {
-          return `https://drive.google.com/thumbnail?id=${encodeURIComponent(idMatch[1])}&sz=w1000`;
-        }
-      }
-
+      let raw=String(url??"").trim();if(!raw)return "";raw=raw.replace(/&amp;/g,"&");
+      const file=raw.match(/drive\.google\.com\/file\/d\/([^/?#]+)/i);if(file)return `https://drive.google.com/thumbnail?id=${encodeURIComponent(file[1])}&sz=w1000`;
+      if(/drive\.google\.com/i.test(raw)){const id=raw.match(/[?&]id=([^&]+)/i);if(id)return `https://drive.google.com/thumbnail?id=${encodeURIComponent(id[1])}&sz=w1000`;}
       return raw;
     }
-
     function renderQuestion() {
-      const q = questions[currentIndex];
-      const options = Array.isArray(q.options) ? q.options : [];
-      const optionCount = getQuestionOptionCount(q);
-      const visibleOptions = options.slice(0, optionCount);
-      const selected = selectedAnswers[currentIndex] || "";
-      const imageUrl = normalizeImageUrl(q.imageUrl);
-      const image = imageUrl
-        ? `<img src="${escapeHTML(imageUrl)}" alt="Question image" loading="lazy" referrerpolicy="no-referrer" class="mx-auto my-4 max-h-64 max-w-full rounded-xl object-contain" onerror="this.style.display='none'">`
-        : "";
-
-      $("progress-label").textContent = `प्रश्न ${currentIndex + 1} / ${questions.length}`;
-      $("progress-bar").style.width = `${((currentIndex + 1) / questions.length) * 100}%`;
-
-      $("question-card").innerHTML = `
-        <p class="mb-3 text-sm font-bold text-blue-700">Question ${currentIndex + 1}</p>
-        <div class="text-lg font-semibold leading-relaxed">${renderQuestionText(q.question)}</div>
-        ${image}
-        <div class="mt-5 space-y-3">
-          ${visibleOptions.map((option, i) => {
-            const letter = optionLetter(i);
-            return `
-              <label class="option-card flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3.5 transition hover:bg-slate-50">
-                <input class="mt-1 h-4 w-4 shrink-0 accent-blue-600" type="radio" name="answer" value="${letter}" ${selected === letter ? "checked" : ""}>
-                <span class="font-semibold">${letter}.</span>
-                <span class="whitespace-pre-wrap">${escapeHTML(option)}</span>
-              </label>
-            `;
-          }).join("")}
-        </div>
-      `;
-
-      if (window.MathJax && window.MathJax.typesetPromise) {
-        window.MathJax.typesetPromise([$("question-card")]).catch(err => console.warn("MathJax:", err));
-      }
-
-      $("question-card").querySelectorAll('input[name="answer"]').forEach(input => {
-        input.addEventListener("change", () => {
-          selectedAnswers[currentIndex] = input.value;
-          saveActiveTestState();
-        });
-      });
-
-      $("prev-btn").disabled = currentIndex === 0;
-      $("next-btn").textContent = currentIndex === questions.length - 1 ? "Submit Test ✓" : "Next →";
+      const q=questions[currentIndex],options=Array.isArray(q.options)?q.options:[],count=getQuestionOptionCount(q),selected=selectedAnswers[currentIndex]||"",imageUrl=normalizeImageUrl(q.imageUrl);
+      const image=imageUrl?`<img src="${escapeHTML(imageUrl)}" alt="Question image" loading="lazy" referrerpolicy="no-referrer" class="mx-auto my-4 max-h-64 max-w-full rounded-xl object-contain" onerror="this.style.display='none'">`:"";
+      $("progress-label").textContent=`प्रश्न ${currentIndex+1} / ${questions.length}`;$("progress-bar").style.width=`${((currentIndex+1)/questions.length)*100}%`;
+      $("question-card").innerHTML=`<p class="mb-3 text-sm font-bold text-blue-700">Question ${currentIndex+1}</p><div class="text-lg font-semibold leading-relaxed">${renderQuestionText(q.question)}</div>${image}<div class="mt-5 space-y-3">${options.slice(0,count).map((option,i)=>{const letter=optionLetter(i);return `<label class="option-card flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3.5 transition hover:bg-slate-50"><input class="mt-1 h-4 w-4 shrink-0 accent-blue-600" type="radio" name="answer" value="${letter}" ${selected===letter?"checked":""}><span class="font-semibold">${letter}.</span><span class="whitespace-pre-wrap">${escapeHTML(option)}</span></label>`;}).join("")}</div>`;
+      if(window.MathJax?.typesetPromise)window.MathJax.typesetPromise([$("question-card")]).catch(e=>console.warn("MathJax:",e));
+      $("question-card").querySelectorAll('input[name="answer"]').forEach(input=>input.addEventListener("change",()=>{selectedAnswers[currentIndex]=input.value;saveActiveTestState();}));
+      $("prev-btn").disabled=currentIndex===0;$("next-btn").textContent=currentIndex===questions.length-1?"Submit Test ✓":"Next →";
     }
-
-    $("prev-btn").addEventListener("click", () => {
-      if (currentIndex > 0) {
-        currentIndex--;
-        renderQuestion();
-        saveActiveTestState();
-      }
-    });
-
-    $("next-btn").addEventListener("click", () => {
-      if (currentIndex < questions.length - 1) {
-        currentIndex++;
-        renderQuestion();
-        saveActiveTestState();
-      } else {
-        const unanswered = questions.filter((q, i) => {
-          const chosen = selectedAnswers[i] || "";
-          return !chosen || isSkipOption(q, chosen);
-        }).length;
-
-        const message = unanswered
-          ? `${unanswered} प्रश्न बिना उत्तर के हैं। क्या आप टेस्ट Submit करना चाहते हैं?`
-          : "क्या आप टेस्ट Submit करना चाहते हैं?";
-
-        if (confirm(message)) submitTest(false);
-      }
-    });
-
-    // नया अलग Submit Test Button
-    $("submit-btn").addEventListener("click", () => {
-      if (submitted) return;
-
-      const unanswered = questions.filter((q, i) => {
-        const chosen = selectedAnswers[i] || "";
-        return !chosen || isSkipOption(q, chosen);
-      }).length;
-
-      const message = unanswered
-        ? `${unanswered} प्रश्न बिना उत्तर के हैं या आपने प्रयास नहीं किया है। क्या आप अभी टेस्ट जमा करना चाहते हैं?`
-        : "क्या आप अभी टेस्ट जमा करना चाहते हैं?";
-
-      if (confirm(message)) {
-        submitTest(false);
-      }
-    });
+    $("prev-btn").addEventListener("click",()=>{if(currentIndex>0){currentIndex--;renderQuestion();saveActiveTestState();}});
+    function confirmSubmit() {
+      const unanswered=questions.filter((q,i)=>{const chosen=selectedAnswers[i]||"";return !chosen||isSkipOption(q,chosen);}).length;
+      return confirm(unanswered?`${unanswered} प्रश्न बिना उत्तर के हैं या आपने प्रयास नहीं किया है। क्या आप टेस्ट जमा करना चाहते हैं?`:"क्या आप टेस्ट जमा करना चाहते हैं?");
+    }
+    $("next-btn").addEventListener("click",()=>{if(currentIndex<questions.length-1){currentIndex++;renderQuestion();saveActiveTestState();}else if(confirmSubmit())submitTest(false);});
+    $("submit-btn").addEventListener("click",()=>{if(!submitted&&confirmSubmit())submitTest(false);});
 
     async function loadAnswerKeysAfterSubmit() {
-      if (Array.isArray(answerKeys) && answerKeys.length >= questions.length) {
-        return answerKeys;
+      if(Array.isArray(answerKeys)&&answerKeys.length>=questions.length)return answerKeys;
+      const cached=getAnswerCache(currentExam.id);if(cached&&cached.length>=questions.length){answerKeys=cached;return cached;}
+      if(answerKeyPrefetchPromise&&answerKeyPrefetchExamId===String(currentExam.id)){
+        const prefetched=await answerKeyPrefetchPromise;if(Array.isArray(prefetched)&&prefetched.length>=questions.length){answerKeys=prefetched;answerKeyPrefetchPromise=null;answerKeyPrefetchExamId="";return prefetched;}
+        answerKeyPrefetchPromise=null;answerKeyPrefetchExamId="";
       }
-
-      const cachedKeys = getAnswerCache(currentExam.id);
-      if (cachedKeys && cachedKeys.length >= questions.length) {
-        answerKeys = cachedKeys;
-        return cachedKeys;
-      }
-
-      // Test start पर चल रहा Answer-Key request पूरा हो गया हो तो उसी result का उपयोग करें।
-      if (answerKeyPrefetchPromise && answerKeyPrefetchExamId === String(currentExam.id)) {
-        const prefetched = await answerKeyPrefetchPromise;
-        if (Array.isArray(prefetched) && prefetched.length >= questions.length) {
-          answerKeys = prefetched;
-          answerKeyPrefetchPromise = null;
-          answerKeyPrefetchExamId = "";
-          return prefetched;
-        }
-        answerKeyPrefetchPromise = null;
-        answerKeyPrefetchExamId = "";
-      }
-
-      let lastError = null;
-
-      // Temporary network failure से Submit बेकार न हो।
-      // Maximum 2 controlled attempts रखे गए हैं।
-      for (let attempt = 1; attempt <= 2; attempt++) {
-        try {
-          const data = await getFreshFirestoreData(
-            "exam_answer_keys",
-            currentExam.id,
-            7000
-          );
-
-          const keys = parseJsonField(data.answerKeys, "Answer Keys");
-
-          if (keys.length < questions.length) {
-            throw new Error(
-              `Answer Key में ${keys.length} उत्तर हैं, जबकि ${questions.length} प्रश्न हैं। Google Sheet/Firebase में Answer Key पूरी करें।`
-            );
-          }
-
-          saveAnswerCache(currentExam.id, keys);
-          answerKeys = keys;
-          answerKeyPrefetchPromise = null;
-          answerKeyPrefetchExamId = "";
-          return keys;
-
-        } catch (error) {
-          lastError = error;
-          if (attempt < 2) {
-            await new Promise(resolve => setTimeout(resolve, 400));
-          }
-        }
-      }
-
-      if (cachedKeys && cachedKeys.length >= questions.length) {
-        console.warn("Using cached answer key after fresh-read failure:", lastError);
-        answerKeys = cachedKeys;
-        return cachedKeys;
-      }
-
-      throw lastError || new Error("Answer Key लोड नहीं हो सकी।");
+      let lastError=null;
+      for(let attempt=1;attempt<=2;attempt++){try{
+        const data=await getFreshFirestoreData("exam_answer_keys",currentExam.id,8000),keys=parseJsonField(data.answerKeys,"Answer Keys");
+        if(keys.length<questions.length)throw new Error(`Answer Key में ${keys.length} उत्तर हैं, जबकि ${questions.length} प्रश्न हैं।`);
+        saveAnswerCache(currentExam.id,keys);answerKeys=keys;answerKeyPrefetchPromise=null;answerKeyPrefetchExamId="";return keys;
+      }catch(e){lastError=e;if(attempt<2)await new Promise(r=>setTimeout(r,500));}}
+      if(cached&&cached.length>=questions.length){answerKeys=cached;return cached;}throw lastError||new Error("Answer Key लोड नहीं हो सकी।");
     }
-
-    async function submitTest(autoSubmitted = false) {
-      if (submitted) return;
-
-      submitted = true;
-      clearInterval(timerInterval);
-      $("timer-wrap").classList.add("hidden");
-      $("next-btn").disabled = true;
-      $("submit-btn").disabled = true;
-
+    async function submitTest(autoSubmitted=false) {
+      if(submitted)return;submitted=true;clearInterval(timerInterval);$("timer-wrap").classList.add("hidden");$("next-btn").disabled=true;$("submit-btn").disabled=true;
       try {
-        answerKeys = await loadAnswerKeysAfterSubmit();
-
-        let correctCount = 0;
-        let wrongCount = 0;
-        let skippedCount = 0;
-        let unansweredCount = 0;
-        finalScore = 0;
-
-        questions.forEach((q, i) => {
-          const key = answerKeys[i] || {};
-          const options = Array.isArray(q.options) ? q.options : [];
-          const correct = normalizeAnswer(key.answer, options);
-          const chosen = selectedAnswers[i] || "";
-
-          // E = SKIP को गलत उत्तर नहीं मानना है।
-          if (isSkipOption(q, chosen)) {
-            skippedCount++;
-            return;
-          }
-
-          // खाली प्रश्न पर कोई अंक नहीं और कोई कटौती नहीं।
-          if (!chosen) {
-            unansweredCount++;
-            return;
-          }
-
-          if (chosen === correct && Boolean(correct)) {
-            correctCount++;
-            finalScore += currentMarks;
-          } else {
-            wrongCount++;
-            finalScore -= currentNegativeMarks;
-          }
+        answerKeys=await loadAnswerKeysAfterSubmit();
+        let correctCount=0,wrongCount=0,skippedCount=0,unansweredCount=0;finalScore=0;
+        questions.forEach((q,i)=>{const key=answerKeys[i]||{},options=Array.isArray(q.options)?q.options:[],correct=normalizeAnswer(key.answer,options),chosen=selectedAnswers[i]||"";
+          if(isSkipOption(q,chosen)){skippedCount++;return;}if(!chosen){unansweredCount++;return;}
+          if(chosen===correct&&Boolean(correct)){correctCount++;finalScore+=currentMarks;}else{wrongCount++;finalScore-=currentNegativeMarks;}
         });
-
-        const result = {
-          examId: currentExam.id,
-          exam: currentExam.exam,
-          set: currentExam.set,
-          score: finalScore,
-          total: questions.length,
-          marks: currentMarks,
-          negativeMarks: currentNegativeMarks,
-          correctCount,
-          wrongCount,
-          skippedCount,
-          unansweredCount,
-          timestamp: new Date().toISOString(),
-          autoSubmitted: Boolean(autoSubmitted),
-          questions,
-          answerKeys,
-          selectedAnswers
-        };
-
-        saveTestHistory(result);
-        clearActiveTestState();
-        rankNumber = null;
-        renderResult(false);
-
-      } catch (error) {
-        console.error(error);
-        alert("Result अभी तैयार नहीं हो सका। आपके उत्तर सुरक्षित रखे गए हैं। इंटरनेट/Answer Key उपलब्ध होने पर Submit दोबारा करें। विवरण: " + (error.message || "Unknown error"));
-
-        submitted = false;
-        $("timer-wrap").classList.remove("hidden");
-        $("next-btn").disabled = false;
-        $("submit-btn").disabled = false;
-
-        if (testEndsAt > Date.now()) {
-          startTimer(0, testEndsAt);
-        } else {
-          secondsLeft = 0;
-          updateTimer();
-          $("next-btn").textContent = currentIndex === questions.length - 1 ? "Retry Submit ✓" : "Next →";
-        }
-
+        const result={examId:currentExam.id,exam:currentExam.exam,set:currentExam.set,score:finalScore,total:questions.length,marks:currentMarks,negativeMarks:currentNegativeMarks,correctCount,wrongCount,skippedCount,unansweredCount,timestamp:new Date().toISOString(),autoSubmitted:Boolean(autoSubmitted),questions,answerKeys,selectedAnswers};
+        saveTestHistory(result);clearActiveTestState();rankNumber=null;renderResult(false);
+      } catch(e) {
+        console.error(e);alert("Result अभी तैयार नहीं हो सका। आपके उत्तर सुरक्षित रखे गए हैं। इंटरनेट/Answer Key उपलब्ध होने पर Submit दोबारा करें। विवरण: "+(e.message||"Unknown error"));
+        submitted=false;$("timer-wrap").classList.remove("hidden");$("next-btn").disabled=false;$("submit-btn").disabled=false;
+        if(testEndsAt>Date.now())startTimer(0,testEndsAt);else{secondsLeft=0;updateTimer();$("next-btn").textContent=currentIndex===questions.length-1?"Retry Submit ✓":"Next →";}
         saveActiveTestState();
       }
     }
-
-    function renderResult(isSaved = false) {
-      showOnly("result-screen");
-
-      const maximumMarks = questions.length * currentMarks;
-
-      $("result-student").textContent = `${studentName} · ${currentExam.exam}${currentExam.set ? " — " + currentExam.set : ""}`;
-
-      $("score-card").textContent = `आपका Score: ${finalScore} / ${maximumMarks}`;
-
-      $("rank-line").textContent = isSaved
-        ? "यह आपके फोन में सेव किया गया पुराना Result है।"
-        : "Result आपके फोन में सेव किया गया है।";
-
-      $("answer-review").innerHTML = questions.map((q, i) => {
-        const key = answerKeys[i] || {};
-        const options = Array.isArray(q.options) ? q.options : [];
-        const correct = normalizeAnswer(key.answer, options);
-        const chosen = selectedAnswers[i] || "";
-        const isSkip = isSkipOption(q, chosen);
-        const isCorrect = !isSkip && chosen === correct && Boolean(correct);
-        const isWrong = Boolean(chosen) && !isSkip && !isCorrect;
-
-        const correctText = optionTextForAnswer(correct, options) || (correct && !/^[A-E]$/.test(correct) ? correct : "");
-        const chosenText = optionTextForAnswer(chosen, options);
-
-        let statusText = "उत्तर नहीं दिया";
-        let statusClass = "border-slate-200 bg-slate-50";
-
-        if (isSkip) {
-          statusText = "प्रयास नहीं किया गया · 0 अंक";
-          statusClass = "border-amber-200 bg-amber-50";
-        } else if (isCorrect) {
-          statusText = `सही उत्तर · +${currentMarks} अंक`;
-          statusClass = "border-green-200 bg-green-50";
-        } else if (isWrong) {
-          statusText = `गलत उत्तर · -${currentNegativeMarks} अंक`;
-          statusClass = "border-red-200 bg-red-50";
-        }
-
-        return `
-          <article class="rounded-xl border p-4 ${statusClass}">
-            <div class="font-bold">Q${i + 1}. ${renderQuestionText(q.question)}</div>
-            <p class="mt-2 text-sm">आपका उत्तर: <b>${escapeHTML(chosen || "उत्तर नहीं दिया")}${chosenText ? " — " + escapeHTML(chosenText) : ""}</b></p>
-            <p class="mt-1 text-sm text-green-700">सही उत्तर: <b>${escapeHTML(correct)}${correctText ? " — " + escapeHTML(correctText) : ""}</b></p>
-            <p class="mt-2 text-sm font-bold">${statusText}</p>
-            ${key.explanation ? `<p class="mt-2 rounded-lg bg-white/80 p-3 text-sm"><b>Explanation:</b> ${escapeHTML(key.explanation)}</p>` : ""}
-          </article>
-        `;
+    function renderResult(isSaved=false) {
+      showOnly("result-screen");const max=questions.length*currentMarks;
+      $("result-student").textContent=`${studentName} · ${currentExam.exam}${currentExam.set?" — "+currentExam.set:""}`;$("score-card").textContent=`आपका Score: ${finalScore} / ${max}`;
+      $("rank-line").textContent=isSaved?"यह आपके फोन में सेव किया गया पुराना Result है।":"Result आपके फोन में सेव किया गया है।";
+      $("answer-review").innerHTML=questions.map((q,i)=>{const key=answerKeys[i]||{},options=Array.isArray(q.options)?q.options:[],correct=normalizeAnswer(key.answer,options),chosen=selectedAnswers[i]||"",skip=isSkipOption(q,chosen),right=!skip&&chosen===correct&&Boolean(correct),wrong=Boolean(chosen)&&!skip&&!right;
+        const correctText=optionTextForAnswer(correct,options)||(correct&&!/^[A-E]$/.test(correct)?correct:""),chosenText=optionTextForAnswer(chosen,options);
+        let status="उत्तर नहीं दिया",cls="border-slate-200 bg-slate-50";if(skip){status="प्रयास नहीं किया गया · 0 अंक";cls="border-amber-200 bg-amber-50";}else if(right){status=`सही उत्तर · +${currentMarks} अंक`;cls="border-green-200 bg-green-50";}else if(wrong){status=`गलत उत्तर · -${currentNegativeMarks} अंक`;cls="border-red-200 bg-red-50";}
+        return `<article class="rounded-xl border p-4 ${cls}"><div class="font-bold">Q${i+1}. ${renderQuestionText(q.question)}</div><p class="mt-2 text-sm">आपका उत्तर: <b>${escapeHTML(chosen||"उत्तर नहीं दिया")}${chosenText?" — "+escapeHTML(chosenText):""}</b></p><p class="mt-1 text-sm text-green-700">सही उत्तर: <b>${escapeHTML(correct)}${correctText?" — "+escapeHTML(correctText):""}</b></p><p class="mt-2 text-sm font-bold">${status}</p>${key.explanation?`<p class="mt-2 rounded-lg bg-white/80 p-3 text-sm"><b>Explanation:</b> ${escapeHTML(key.explanation)}</p>`:""}</article>`;
       }).join("");
-
-      if (window.MathJax && window.MathJax.typesetPromise) {
-        window.MathJax.typesetPromise([$("answer-review")]).catch(err => console.warn("MathJax:", err));
-      }
+      if(window.MathJax?.typesetPromise)window.MathJax.typesetPromise([$("answer-review")]).catch(e=>console.warn(e));
     }
+    $("share-btn").addEventListener("click",()=>{const msg=`🎯 *FREE TEST EDUCATION RESULT* 🎯\n📝 Exam: ${currentExam.exam}${currentExam.set?" - "+currentExam.set:""}\n🏆 Score: ${finalScore}/${questions.length*currentMarks}\n${rankNumber?"🏅 Rank: #"+rankNumber+"\n":""}\nFree Mock Test के लिए हमारे WhatsApp Channel से जुड़ें:\n${WHATSAPP_CHANNEL}`;window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`,"_blank","noopener,noreferrer");});
 
-    $("share-btn").addEventListener("click", () => {
-      const message = `🎯 *FREE TEST EDUCATION RESULT* 🎯\n📝 Exam: ${currentExam.exam}${currentExam.set ? " - " + currentExam.set : ""}\n🏆 Score: ${finalScore}/${questions.length * currentMarks}\n${rankNumber ? "🏅 Rank: #" + rankNumber + "\n" : ""}\nFree Mock Test के लिए हमारे WhatsApp Channel से जुड़ें:\n${WHATSAPP_CHANNEL}`;
-      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
-    });
-
-    $("retry-btn").addEventListener("click", async () => {
-      const previousExam = currentExam ? { ...currentExam } : null;
-      if (!previousExam || !previousExam.id) {
-        alert("इस परीक्षा की जानकारी नहीं मिली। Home पर जाकर परीक्षा दोबारा खोलें।");
-        return;
+    $("retry-btn").addEventListener("click",async()=>{
+      const previous=currentExam?{...currentExam}:null;if(!previous?.id)return alert("इस परीक्षा की जानकारी नहीं मिली।");
+      const cached=await getQuestionCache(previous.id);
+      if(cached?.questions?.length){
+        currentExam={...previous,duration:parseDurationMinutes(cached.duration||previous.duration)};questions=cached.questions;currentMarks=parseScoreValue(cached.marks,DEFAULT_MARKS);currentNegativeMarks=parseScoreValue(cached.negativeMarks,DEFAULT_NEGATIVE_MARKS);
+        selectedAnswers={};currentIndex=0;submitted=false;answerKeys=getAnswerCache(currentExam.id)||[];if(!answerKeys.length)startAnswerKeyPrefetch(currentExam.id,questions.length);
+        clearActiveTestState();$("quiz-title").textContent=`${currentExam.exam}${currentExam.set?" — "+currentExam.set:""}`;$("quiz-subtitle").textContent=`सही उत्तर: +${currentMarks} अंक · गलत उत्तर: -${currentNegativeMarks} अंक · दोबारा प्रयास`;
+        showOnly("quiz-screen");$("timer-wrap").classList.remove("hidden");$("next-btn").disabled=false;$("submit-btn").disabled=false;startTimer(currentExam.duration*60);renderQuestion();saveActiveTestState();activeTestSaveTimer=setInterval(saveActiveTestState,15000);return;
       }
-
-      const cached = getQuestionCache(previousExam.id);
-      if (cached && Array.isArray(cached.questions) && cached.questions.length) {
-        currentExam = {
-          ...previousExam,
-          duration: parseDurationMinutes(cached.duration || previousExam.duration || DEFAULT_DURATION_MINUTES)
-        };
-
-        questions = cached.questions;
-        currentMarks = parseScoreValue(cached.marks, DEFAULT_MARKS);
-        currentNegativeMarks = parseScoreValue(cached.negativeMarks, DEFAULT_NEGATIVE_MARKS);
-
-        selectedAnswers = {};
-        currentIndex = 0;
-        submitted = false;
-        answerKeys = getAnswerCache(currentExam.id) || [];
-        if (!answerKeys.length) startAnswerKeyPrefetch(currentExam.id, questions.length);
-        clearActiveTestState();
-
-        $("quiz-title").textContent = `${currentExam.exam}${currentExam.set ? " — " + currentExam.set : ""}`;
-        $("quiz-subtitle").textContent = `सही उत्तर: +${currentMarks} अंक · गलत उत्तर: -${currentNegativeMarks} अंक · दोबारा प्रयास`;
-        showOnly("quiz-screen");
-        $("timer-wrap").classList.remove("hidden");
-        $("next-btn").disabled = false;
-        $("submit-btn").disabled = false;
-
-        startTimer(currentExam.duration * 60);
-        renderQuestion();
-        saveActiveTestState();
-        activeTestSaveTimer = setInterval(saveActiveTestState, 15000);
-        return;
-      }
-
-      let index = examSets.findIndex(item => item.id === previousExam.id);
-      if (index < 0) {
-        await loadExamSets(true);
-        index = examSets.findIndex(item => item.id === previousExam.id);
-      }
-      if (index < 0) {
-        alert("यह टेस्ट अब Live सूची में उपलब्ध नहीं है और प्रश्न Cache भी नहीं मिला।");
-        return;
-      }
-      await startTest(index);
+      let index=examSets.findIndex(x=>x.id===previous.id);if(index<0){await loadExamSets(true);index=examSets.findIndex(x=>x.id===previous.id);}
+      if(index<0)return alert("यह टेस्ट Live सूची में उपलब्ध नहीं है और IndexedDB Cache भी नहीं मिला।");await startTest(index);
     });
-
-    $("restart-btn").addEventListener("click", () => {
-      clearInterval(timerInterval);
-      clearActiveTestState();
-      questions = [];
-      answerKeys = [];
-      selectedAnswers = {};
-      currentExam = null;
-      currentMarks = DEFAULT_MARKS;
-      currentNegativeMarks = DEFAULT_NEGATIVE_MARKS;
-      submitted = false;
-      $("timer-wrap").classList.add("hidden");
-      $("next-btn").disabled = false;
-      $("submit-btn").disabled = false;
-      showOnly("home-screen");
-      loadExamSets(true);
-    });
-
-    $("refresh-btn").addEventListener("click", () => loadExamSets(true));
-
-    // अधूरा टेस्ट तुरंत Restore करें; सूची का network load इसके पीछे नहीं रुकेगा।
-    restoreInterruptedTest();
-    loadExamSets();
-
-    window.addEventListener("pagehide", () => {
-      if (!$("quiz-screen").classList.contains("hidden")) saveActiveTestState();
-    });
-
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && !$("quiz-screen").classList.contains("hidden") && testEndsAt) {
-        updateTimerFromDeadline();
-        if (secondsLeft <= 0 && !submitted) submitTest(true);
-      }
-    });
-
-    window.addEventListener("pageshow", () => {
-      if (testEndsAt && !$("quiz-screen").classList.contains("hidden")) {
-        updateTimerFromDeadline();
-        if (secondsLeft <= 0 && !submitted) submitTest(true);
-      }
-    });
+    $("restart-btn").addEventListener("click",()=>{clearInterval(timerInterval);clearActiveTestState();questions=[];answerKeys=[];selectedAnswers={};currentExam=null;currentMarks=DEFAULT_MARKS;currentNegativeMarks=DEFAULT_NEGATIVE_MARKS;submitted=false;$("timer-wrap").classList.add("hidden");$("next-btn").disabled=false;$("submit-btn").disabled=false;showOnly("home-screen");loadExamSets(true);});
+    $("refresh-btn").addEventListener("click",()=>loadExamSets(true));
 
     function restoreInterruptedTest() {
-      const saved = safeReadJSON(ACTIVE_TEST_KEY);
-      if (!saved || !saved.examId || !Array.isArray(saved.questions) || !saved.questions.length) return;
-
-      if (!saved.endsAt || saved.endsAt <= Date.now()) {
-        try { localStorage.removeItem(ACTIVE_TEST_KEY); } catch (_) {}
-        return;
-      }
-
-      const resume = confirm("आपका पिछला टेस्ट अधूरा है। क्या उसी टेस्ट को वहीं से जारी रखना चाहते हैं?");
-      if (!resume) return;
-
-      currentExam = {
-        id: saved.examId,
-        exam: saved.exam,
-        set: saved.set,
-        duration: parseDurationMinutes(saved.duration)
-      };
-
-      questions = saved.questions;
-      selectedAnswers = saved.selectedAnswers || {};
-      currentIndex = Math.min(Math.max(Number(saved.currentIndex || 0), 0), questions.length - 1);
-      currentMarks = parseScoreValue(saved.marks, DEFAULT_MARKS);
-      currentNegativeMarks = parseScoreValue(saved.negativeMarks, DEFAULT_NEGATIVE_MARKS);
-      answerKeys = getAnswerCache(saved.examId) || [];
-      if (!answerKeys.length) startAnswerKeyPrefetch(saved.examId, questions.length);
-      submitted = false;
-
-      $("quiz-title").textContent = `${currentExam.exam}${currentExam.set ? " — " + currentExam.set : ""}`;
-      $("quiz-subtitle").textContent = `बिना नाम के टेस्ट · सही: +${currentMarks} · गलत: -${currentNegativeMarks} · पिछला टेस्ट जारी`;
-      showOnly("quiz-screen");
-      $("timer-wrap").classList.remove("hidden");
-      $("next-btn").disabled = false;
-      $("submit-btn").disabled = false;
-
-      startTimer(0, Number(saved.endsAt));
-      renderQuestion();
-      activeTestSaveTimer = setInterval(saveActiveTestState, 15000);
+      const saved=safeReadJSON(ACTIVE_TEST_KEY);if(!saved?.examId||!Array.isArray(saved.questions)||!saved.questions.length)return;
+      if(!saved.endsAt||saved.endsAt<=Date.now()){try{localStorage.removeItem(ACTIVE_TEST_KEY);}catch(_){}return;}
+      if(!confirm("आपका पिछला टेस्ट अधूरा है। क्या उसी टेस्ट को वहीं से जारी रखना चाहते हैं?"))return;
+      currentExam={id:saved.examId,exam:saved.exam,set:saved.set,duration:parseDurationMinutes(saved.duration)};questions=saved.questions;selectedAnswers=saved.selectedAnswers||{};
+      currentIndex=Math.min(Math.max(Number(saved.currentIndex||0),0),questions.length-1);currentMarks=parseScoreValue(saved.marks,DEFAULT_MARKS);currentNegativeMarks=parseScoreValue(saved.negativeMarks,DEFAULT_NEGATIVE_MARKS);
+      answerKeys=getAnswerCache(saved.examId)||[];if(!answerKeys.length)startAnswerKeyPrefetch(saved.examId,questions.length);submitted=false;
+      $("quiz-title").textContent=`${currentExam.exam}${currentExam.set?" — "+currentExam.set:""}`;$("quiz-subtitle").textContent=`बिना नाम के टेस्ट · सही: +${currentMarks} · गलत: -${currentNegativeMarks} · पिछला टेस्ट जारी`;
+      showOnly("quiz-screen");$("timer-wrap").classList.remove("hidden");$("next-btn").disabled=false;$("submit-btn").disabled=false;startTimer(0,Number(saved.endsAt));renderQuestion();activeTestSaveTimer=setInterval(saveActiveTestState,15000);
     }
+
+    restoreInterruptedTest();
+    loadExamSets();
+    window.addEventListener("pagehide",()=>{if(!$("quiz-screen").classList.contains("hidden"))saveActiveTestState();});
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("quiz-screen").classList.contains("hidden")&&testEndsAt){updateTimerFromDeadline();if(secondsLeft<=0&&!submitted)submitTest(true);}});
+    window.addEventListener("pageshow",()=>{if(testEndsAt&&!$("quiz-screen").classList.contains("hidden")){updateTimerFromDeadline();if(secondsLeft<=0&&!submitted)submitTest(true);}});
   </script>
 </body>
 </html>
