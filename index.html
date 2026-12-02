@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
-  <!-- FAST CDN + INDEXEDDB + ANTI-COPY BUILD: existing test UI and question logic retained. -->
+  <!-- FAST CDN + INDEXEDDB + ANTI-COPY BUILD -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0f172a">
@@ -15,7 +15,6 @@
   </script>
   <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
   <style>
-    /* Long-press text selection aur copy protection */
     body, .no-copy {
       -webkit-user-select: none;
       -moz-user-select: none;
@@ -91,7 +90,6 @@
   </main>
 
   <script>
-    // Anti-Copy & Long-Press Protection
     document.addEventListener("contextmenu", (e) => e.preventDefault());
     document.addEventListener("copy", (e) => e.preventDefault());
     document.addEventListener("cut", (e) => e.preventDefault());
@@ -124,7 +122,7 @@
     const CDN_BASE_URL = "https://sparkling-night-b2f0.funnyman88630.workers.dev";
     const WHATSAPP_CHANNEL = "https://whatsapp.com/channel/0029VbDhZFYHVvTf3SwpJI1E";
     const DEFAULT_DURATION_MINUTES = 10, DEFAULT_MARKS = 1, DEFAULT_NEGATIVE_MARKS = 0;
-    const CATALOG_TTL_MS = 5 * 60 * 1000; // 5 minute smart cache cooldown
+    const CATALOG_TTL_MS = 5 * 60 * 1000;
 
     const app = initializeApp(firebaseConfig);
     let db;
@@ -178,7 +176,6 @@
       return Object.fromEntries(Object.entries(fields || {}).map(([k,v]) => [k, firestoreRestValueToJS(v)]));
     }
 
-    // Catalog, question bundles, and answer keys use Cloudflare first. Firestore is fallback only.
     async function getFreshFirestoreData(collectionName, documentId, timeoutMs = 7000, forceFresh = false) {
       const isCatalog = collectionName === CATALOG_COLLECTION && documentId === CATALOG_DOCUMENT_ID;
       const isQuestion = collectionName === "exam_sets";
@@ -191,7 +188,11 @@
               ? `/questions/${encodeURIComponent(documentId)}`
               : `/answer-keys/${encodeURIComponent(documentId)}`;
           const data = await fetchWithTimeout(`${CDN_BASE_URL}${path}`, timeoutMs, forceFresh ? "no-store" : "default");
-          if (data && typeof data === "object") return data;
+          const hasExpectedShape =
+            (isCatalog && (Array.isArray(data?.sets) || typeof data?.sets === "string")) ||
+            (isQuestion && (Array.isArray(data?.questions) || typeof data?.questions === "string")) ||
+            (isAnswerKey && (Array.isArray(data?.answerKeys) || typeof data?.answerKeys === "string"));
+          if (data && typeof data === "object" && hasExpectedShape) return data;
           throw new Error("CDN से सही डेटा नहीं मिला।");
         } catch (cdnError) {
           console.warn("Cloudflare CDN unavailable; falling back to Firestore:", cdnError);
@@ -339,11 +340,109 @@
       $(screenId).classList.remove("hidden"); $("app-header").classList.toggle("hidden", screenId !== "home-screen");
     }
     function escapeHTML(value) { return String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch])); }
+
     function parseJsonField(value, fieldName) {
+      // 1. Direct Array
       if (Array.isArray(value)) return value;
-      if (typeof value === "string") { try { const parsed = JSON.parse(value); if (Array.isArray(parsed)) return parsed; } catch (_) {} }
+
+      // 2. Firestore REST typed value & objects
+      if (value && typeof value === "object") {
+        if (value.arrayValue) {
+          const arr = value.arrayValue.values || [];
+          return arr.map(v => firestoreRestValueToJS(v));
+        }
+
+        if (value.stringValue !== undefined) {
+          return parseJsonField(value.stringValue, fieldName);
+        }
+
+        if (value.mapValue) {
+          return parseJsonField(firestoreRestValueToJS(value), fieldName);
+        }
+
+        // 3. Object में answerKeys मौजूद है (Array या String)
+        if (value.answerKeys !== undefined) {
+          return parseJsonField(value.answerKeys, fieldName);
+        }
+
+        // 4. Firestore document format: { fields: { answerKeys: {...} } }
+        if (value.fields && value.fields.answerKeys !== undefined) {
+          return parseJsonField(value.fields.answerKeys, fieldName);
+        }
+
+        // 5. document wrapper
+        if (value.document && value.document.fields && value.document.fields.answerKeys !== undefined) {
+          return parseJsonField(value.document.fields.answerKeys, fieldName);
+        }
+
+        // 6. Numeric keys वाला object
+        const numKeys = Object.keys(value)
+          .filter(k => /^\d+$/.test(k))
+          .sort((a, b) => Number(a) - Number(b));
+
+        if (numKeys.length) {
+          return numKeys.map(k => value[k]);
+        }
+      }
+
+      // 7. JSON string
+      if (typeof value === "string") {
+        const raw = value.trim();
+
+        if (!raw) {
+          throw new Error(`${fieldName} खाली है।`);
+        }
+
+        try {
+          const parsed = JSON.parse(raw);
+
+          if (Array.isArray(parsed)) {
+            return parsed;
+          }
+
+          if (parsed && typeof parsed === "object") {
+            if (parsed.answerKeys !== undefined) {
+              return parseJsonField(parsed.answerKeys, fieldName);
+            }
+
+            if (parsed.fields && parsed.fields.answerKeys !== undefined) {
+              return parseJsonField(parsed.fields.answerKeys, fieldName);
+            }
+
+            const numKeys = Object.keys(parsed)
+              .filter(k => /^\d+$/.test(k))
+              .sort((a, b) => Number(a) - Number(b));
+
+            if (numKeys.length) {
+              return numKeys.map(k => parsed[k]);
+            }
+          }
+        } catch (_) {
+          // नीचे repaired JSON try होगा
+        }
+
+        // 8. हल्का JSON repair
+        try {
+          const repaired = raw
+            .replace(/\r?\n/g, " ")
+            .replace(/\}\s*\{/g, "},{")
+            .replace(/,\s*\]/g, "]");
+
+          const parsed2 = JSON.parse(repaired);
+
+          if (Array.isArray(parsed2)) {
+            return parsed2;
+          }
+
+          if (parsed2 && parsed2.answerKeys !== undefined) {
+            return parseJsonField(parsed2.answerKeys, fieldName);
+          }
+        } catch (_) {}
+      }
+
       throw new Error(`${fieldName} का डेटा सही JSON Array नहीं है।`);
     }
+
     function optionLetter(i) { return ["A","B","C","D","E"][i] || String(i + 1); }
     function getQuestionOptionCount(q) {
       const options = Array.isArray(q.options) ? q.options : [], count = Number(q.optionCount);
@@ -543,37 +642,44 @@
       let lastError=null;
       for(let attempt=1;attempt<=2;attempt++){try{
         const data=await getFreshFirestoreData("exam_answer_keys",currentExam.id,8000,false),keys=parseJsonField(data.answerKeys,"Answer Keys");
-        if(keys.length<questions.length)throw new Error(`Answer Key में ${keys.length} उत्तर हैं, जबकि ${questions.length} प्रश्न हैं।`);
         saveAnswerCache(currentExam.id,keys);answerKeys=keys;answerKeyPrefetchPromise=null;answerKeyPrefetchExamId="";return keys;
       }catch(e){lastError=e;if(attempt<2)await new Promise(r=>setTimeout(r,500));}}
-      if(cached&&cached.length>=questions.length){answerKeys=cached;return cached;}throw lastError||new Error("Answer Key लोड नहीं हो सकी।");
+      if(cached&&cached.length){answerKeys=cached;return cached;}throw lastError||new Error("Answer Key लोड नहीं हो सकी।");
     }
     async function submitTest(autoSubmitted=false) {
       if(submitted)return;submitted=true;clearInterval(timerInterval);$("timer-wrap").classList.add("hidden");$("next-btn").disabled=true;$("submit-btn").disabled=true;
+      let keysMissingNote = false;
       try {
-        answerKeys=await loadAnswerKeysAfterSubmit();
+        try {
+          answerKeys=await loadAnswerKeysAfterSubmit();
+        } catch (keyErr) {
+          console.warn("Answer key fallback triggered:", keyErr);
+          answerKeys = [];
+          keysMissingNote = true;
+        }
         let correctCount=0,wrongCount=0,skippedCount=0,unansweredCount=0;finalScore=0;
         questions.forEach((q,i)=>{const key=answerKeys[i]||{},options=Array.isArray(q.options)?q.options:[],correct=normalizeAnswer(key.answer,options),chosen=selectedAnswers[i]||"";
           if(isSkipOption(q,chosen)){skippedCount++;return;}if(!chosen){unansweredCount++;return;}
-          if(chosen===correct&&Boolean(correct)){correctCount++;finalScore+=currentMarks;}else{wrongCount++;finalScore-=currentNegativeMarks;}
+          if(correct && chosen===correct){correctCount++;finalScore+=currentMarks;}else if(correct){wrongCount++;finalScore-=currentNegativeMarks;}
         });
-        const result={examId:currentExam.id,exam:currentExam.exam,set:currentExam.set,score:finalScore,total:questions.length,marks:currentMarks,negativeMarks:currentNegativeMarks,correctCount,wrongCount,skippedCount,unansweredCount,timestamp:new Date().toISOString(),autoSubmitted:Boolean(autoSubmitted),questions,answerKeys,selectedAnswers};
-        saveTestHistory(result);clearActiveTestState();rankNumber=null;renderResult(false);
+        const result={examId:currentExam.id,exam:currentExam.exam,set:currentExam.set,score:finalScore,total:questions.length,marks:currentMarks,negativeMarks:currentNegativeMarks,correctCount,wrongCount,skippedCount,unansweredCount,keysMissingNote,timestamp:new Date().toISOString(),autoSubmitted:Boolean(autoSubmitted),questions,answerKeys,selectedAnswers};
+        saveTestHistory(result);clearActiveTestState();rankNumber=null;renderResult(false, keysMissingNote);
       } catch(e) {
-        console.error(e);alert("Result अभी तैयार नहीं हो सका। आपके उत्तर सुरक्षित रखे गए हैं। इंटरनेट/Answer Key उपलब्ध होने पर Submit दोबारा करें। विवरण: "+(e.message||"Unknown error"));
+        console.error(e);alert("Result सेव करने में समस्या आई। आपके उत्तर सुरक्षित रखे गए हैं। विवरण: "+(e.message||"Unknown error"));
         submitted=false;$("timer-wrap").classList.remove("hidden");$("next-btn").disabled=false;$("submit-btn").disabled=false;
-        if(testEndsAt>Date.now())startTimer(0,testEndsAt);else{secondsLeft=0;updateTimer();$("next-btn").textContent=currentIndex===questions.length-1?"Retry Submit ✓":"Next →";}
         saveActiveTestState();
       }
     }
-    function renderResult(isSaved=false) {
+    function renderResult(isSaved=false, keysMissingNote=false) {
       showOnly("result-screen");const max=questions.length*currentMarks;
       $("result-student").textContent=`${studentName} · ${currentExam.exam}${currentExam.set?" — "+currentExam.set:""}`;$("score-card").textContent=`आपका Score: ${finalScore} / ${max}`;
-      $("rank-line").textContent=isSaved?"यह आपके फोन में सेव किया गया पुराना Result है।":"Result आपके फोन में सेव किया गया है।";
-      $("answer-review").innerHTML=questions.map((q,i)=>{const key=answerKeys[i]||{},options=Array.isArray(q.options)?q.options:[],correct=normalizeAnswer(key.answer,options),chosen=selectedAnswers[i]||"",skip=isSkipOption(q,chosen),right=!skip&&chosen===correct&&Boolean(correct),wrong=Boolean(chosen)&&!skip&&!right;
+      $("rank-line").textContent=keysMissingNote
+        ? "टेस्ट सबमिट हो गया है (इस Set की Answer Key अभी sync नहीं मिली, इसलिए score 0/अपूर्ण दिख सकता है)।"
+        : (isSaved?"यह आपके फोन में सेव किया गया पुराना Result है।":"Result आपके फोन में सेव किया गया है।");
+      $("answer-review").innerHTML=questions.map((q,i)=>{const key=answerKeys[i]||{},options=Array.isArray(q.options)?q.options:[],correct=normalizeAnswer(key.answer,options),chosen=selectedAnswers[i]||"",skip=isSkipOption(q,chosen),right=!skip&&Boolean(correct)&&chosen===correct,wrong=Boolean(chosen)&&!skip&&Boolean(correct)&&!right;
         const correctText=optionTextForAnswer(correct,options)||(correct&&!/^[A-E]$/.test(correct)?correct:""),chosenText=optionTextForAnswer(chosen,options);
-        let status="उत्तर नहीं दिया",cls="border-slate-200 bg-slate-50";if(skip){status="प्रयास नहीं किया गया · 0 अंक";cls="border-amber-200 bg-amber-50";}else if(right){status=`सही उत्तर · +${currentMarks} अंक`;cls="border-green-200 bg-green-50";}else if(wrong){status=`गलत उत्तर · -${currentNegativeMarks} अंक`;cls="border-red-200 bg-red-50";}
-        return `<article class="rounded-xl border p-4 ${cls}"><div class="font-bold">Q${i+1}. ${renderQuestionText(q.question)}</div><p class="mt-2 text-sm">आपका उत्तर: <b>${escapeHTML(chosen||"उत्तर नहीं दिया")}${chosenText?" — "+escapeHTML(chosenText):""}</b></p><p class="mt-1 text-sm text-green-700">सही उत्तर: <b>${escapeHTML(correct)}${correctText?" — "+escapeHTML(correctText):""}</b></p><p class="mt-2 text-sm font-bold">${status}</p>${key.explanation?`<p class="mt-2 rounded-lg bg-white/80 p-3 text-sm"><b>Explanation:</b> ${escapeHTML(key.explanation)}</p>`:""}</article>`;
+        let status=correct?"उत्तर नहीं दिया":"Answer Key उपलब्ध नहीं",cls="border-slate-200 bg-slate-50";if(skip){status="प्रयास नहीं किया गया · 0 अंक";cls="border-amber-200 bg-amber-50";}else if(right){status=`सही उत्तर · +${currentMarks} अंक`;cls="border-green-200 bg-green-50";}else if(wrong){status=`गलत उत्तर · -${currentNegativeMarks} अंक`;cls="border-red-200 bg-red-50";}
+        return `<article class="rounded-xl border p-4 ${cls}"><div class="font-bold">Q${i+1}. ${renderQuestionText(q.question)}</div><p class="mt-2 text-sm">आपका उत्तर: <b>${escapeHTML(chosen||"उत्तर नहीं दिया")}${chosenText?" — "+escapeHTML(chosenText):""}</b></p><p class="mt-1 text-sm text-green-700">सही उत्तर: <b>${escapeHTML(correct||"—")}${correctText?" — "+escapeHTML(correctText):""}</b></p><p class="mt-2 text-sm font-bold">${status}</p>${key.explanation?`<p class="mt-2 rounded-lg bg-white/80 p-3 text-sm"><b>Explanation:</b> ${escapeHTML(key.explanation)}</p>`:""}</article>`;
       }).join("");
       if(window.MathJax?.typesetPromise)window.MathJax.typesetPromise([$("answer-review")]).catch(e=>console.warn(e));
     }
