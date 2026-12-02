@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
-  <!-- FAST CDN + INDEXEDDB BUILD: existing test UI and question logic retained. -->
+  <!-- FAST CDN + INDEXEDDB + ANTI-COPY BUILD: existing test UI and question logic retained. -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0f172a">
@@ -15,6 +15,18 @@
   </script>
   <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
   <style>
+    /* Long-press text selection aur copy protection */
+    body, .no-copy {
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    img {
+      -webkit-user-drag: none;
+      pointer-events: none;
+    }
     .option-card:has(input:checked) { border-color:#2563eb; background:#eff6ff; }
     button:disabled { opacity:.5; cursor:not-allowed; }
     .question-structured { white-space: pre-wrap; }
@@ -25,7 +37,7 @@
     @media (max-width:480px) { .matching-grid { gap:.35rem; } .matching-cell { padding:.5rem; font-size:.9rem; } }
   </style>
 </head>
-<body class="min-h-screen bg-slate-100 text-slate-800">
+<body class="min-h-screen bg-slate-100 text-slate-800 no-copy">
   <main class="mx-auto max-w-3xl p-3 sm:p-6">
     <header id="app-header" class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm">
       <div><h1 class="text-xl font-extrabold">Free Test Education</h1><p class="text-xs text-slate-500">Free Online Mock Test</p></div>
@@ -78,6 +90,21 @@
     </section>
   </main>
 
+  <script>
+    // Anti-Copy & Long-Press Protection
+    document.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("copy", (e) => e.preventDefault());
+    document.addEventListener("cut", (e) => e.preventDefault());
+    document.addEventListener("selectstart", (e) => {
+      if (!["INPUT", "TEXTAREA"].includes(e.target?.tagName)) e.preventDefault();
+    });
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && ["c", "x", "a", "u", "s", "p"].includes(e.key.toLowerCase())) {
+        e.preventDefault();
+      }
+    });
+  </script>
+
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import {
@@ -86,7 +113,7 @@
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
     const firebaseConfig = {
-      apiKey: "AIzaSyDIEzprswjjWU6ZqMHFkxNV27vZb1pyn7U",
+      apiKey: "AIzaSyDIEzprswjjWU6ZqMHFkxNV27vZb1pyN7U",
       authDomain: "online-mock-test-45bc0.firebaseapp.com",
       projectId: "online-mock-test-45bc0",
       storageBucket: "online-mock-test-45bc0.appspot.com",
@@ -97,6 +124,8 @@
     const CDN_BASE_URL = "https://sparkling-night-b2f0.funnyman88630.workers.dev";
     const WHATSAPP_CHANNEL = "https://whatsapp.com/channel/0029VbDhZFYHVvTf3SwpJI1E";
     const DEFAULT_DURATION_MINUTES = 10, DEFAULT_MARKS = 1, DEFAULT_NEGATIVE_MARKS = 0;
+    const CATALOG_TTL_MS = 5 * 60 * 1000; // 5 minute smart cache cooldown
+
     const app = initializeApp(firebaseConfig);
     let db;
     try {
@@ -109,11 +138,16 @@
     const FIRESTORE_API_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
     const CATALOG_COLLECTION = "exam_catalog", CATALOG_DOCUMENT_ID = "all_sets";
 
-    async function fetchWithTimeout(url, timeoutMs = 7000) {
+    async function fetchWithTimeout(url, timeoutMs = 7000, useCache = "default") {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const response = await fetch(url, { method: "GET", headers: { "Accept": "application/json" }, cache: "no-store", signal: controller.signal });
+        const response = await fetch(url, {
+          method: "GET",
+          headers: { "Accept": "application/json" },
+          cache: useCache,
+          signal: controller.signal
+        });
         if (!response.ok) {
           let detail = "";
           try { const body = await response.json(); detail = body?.error?.message ? `: ${body.error.message}` : ""; } catch (_) {}
@@ -125,7 +159,7 @@
 
     async function fetchFirestoreDocumentRest(collectionName, documentId, timeoutMs = 6000) {
       const url = `${FIRESTORE_API_BASE}/${encodeURIComponent(collectionName)}/${encodeURIComponent(documentId)}?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
-      return fetchWithTimeout(url, timeoutMs);
+      return fetchWithTimeout(url, timeoutMs, "no-store");
     }
 
     function firestoreRestValueToJS(value) {
@@ -144,14 +178,19 @@
       return Object.fromEntries(Object.entries(fields || {}).map(([k,v]) => [k, firestoreRestValueToJS(v)]));
     }
 
-    // Catalog + public question bundles use Cloudflare first. Firestore is fallback only.
-    async function getFreshFirestoreData(collectionName, documentId, timeoutMs = 7000) {
+    // Catalog, question bundles, and answer keys use Cloudflare first. Firestore is fallback only.
+    async function getFreshFirestoreData(collectionName, documentId, timeoutMs = 7000, forceFresh = false) {
       const isCatalog = collectionName === CATALOG_COLLECTION && documentId === CATALOG_DOCUMENT_ID;
       const isQuestion = collectionName === "exam_sets";
-      if (isCatalog || isQuestion) {
+      const isAnswerKey = collectionName === "exam_answer_keys";
+      if (isCatalog || isQuestion || isAnswerKey) {
         try {
-          const path = isCatalog ? "/catalog" : `/questions/${encodeURIComponent(documentId)}`;
-          const data = await fetchWithTimeout(`${CDN_BASE_URL}${path}`, timeoutMs);
+          const path = isCatalog
+            ? "/catalog"
+            : isQuestion
+              ? `/questions/${encodeURIComponent(documentId)}`
+              : `/answer-keys/${encodeURIComponent(documentId)}`;
+          const data = await fetchWithTimeout(`${CDN_BASE_URL}${path}`, timeoutMs, forceFresh ? "no-store" : "default");
           if (data && typeof data === "object") return data;
           throw new Error("CDN से सही डेटा नहीं मिला।");
         } catch (cdnError) {
@@ -177,7 +216,7 @@
     const studentName = "अतिथि";
     let currentMarks = DEFAULT_MARKS, currentNegativeMarks = DEFAULT_NEGATIVE_MARKS;
     const HISTORY_PREFIX = "FTE_TEST_HISTORY_V1_", ANSWER_CACHE_PREFIX = "FTE_ANSWER_CACHE_V1_";
-    const EXAM_CACHE_KEY = "FTE_EXAM_SETS_CACHE_V1", ACTIVE_TEST_KEY = "FTE_ACTIVE_TEST_V1";
+    const EXAM_CACHE_KEY = "FTE_EXAM_SETS_CACHE_V1", EXAM_CACHE_TS_KEY = "FTE_EXAM_SETS_TS_V1", ACTIVE_TEST_KEY = "FTE_ACTIVE_TEST_V1";
     const IDB_NAME = "FTE_LOCAL_TEST_CACHE_V2", IDB_STORE = "questionBundles";
     let testEndsAt = 0, activeTestSaveTimer = null, examListLoading = false, startingTest = false;
     let answerKeyPrefetchPromise = null, answerKeyPrefetchExamId = "";
@@ -213,17 +252,6 @@
         tx.onabort = () => { reject(tx.error || new Error("IndexedDB write aborted")); database.close(); };
       });
     }
-    async function idbDelete(examId) {
-      try {
-        const database = await openQuestionDB();
-        await new Promise((resolve, reject) => {
-          const tx = database.transaction(IDB_STORE, "readwrite");
-          tx.objectStore(IDB_STORE).delete(String(examId));
-          tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
-        });
-        database.close();
-      } catch (e) { console.warn("IndexedDB delete skipped:", e); }
-    }
 
     function safeReadJSON(key, fallback = null) {
       try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
@@ -255,7 +283,6 @@
         const record = await idbGet(examId);
         if (record && Array.isArray(record.questions) && record.questions.length) return record;
       } catch (e) { console.warn("IndexedDB read failed:", e); }
-      // Migrate old localStorage cache into IndexedDB when found.
       const legacy = safeReadJSON("FTE_QUESTION_CACHE_V1_" + String(examId));
       if (legacy && Array.isArray(legacy.questions) && legacy.questions.length) {
         await saveQuestionCache(examId, legacy);
@@ -283,9 +310,21 @@
       catch (e) { console.warn("History read error:", e); return []; }
     }
     function saveTestHistory(result) {
-      const attempts = getTestHistory(result.examId); attempts.push(result);
+      const attempts = getTestHistory(result.examId);
+      if (attempts.length >= 2) {
+        attempts.slice(0, -1).forEach(old => { delete old.questions; });
+      }
+      attempts.push(result);
       try { localStorage.setItem(historyStorageKey(result.examId), JSON.stringify(attempts)); return true; }
-      catch (e) { alert("फोन के browser storage में जगह उपलब्ध नहीं है। Result स्क्रीन पर दिखेगा, लेकिन हिस्ट्री सेव नहीं हो सकी।"); return false; }
+      catch (e) {
+        try {
+          localStorage.setItem(historyStorageKey(result.examId), JSON.stringify([result]));
+          return true;
+        } catch (_) {
+          alert("फोन के browser storage में जगह कम है। Result स्क्रीन पर दिखेगा, लेकिन हिस्ट्री सेव नहीं हो सकी।");
+          return false;
+        }
+      }
     }
     function showSavedResult(examId) {
       const attempts = getTestHistory(examId), result = attempts[attempts.length - 1];
@@ -319,7 +358,6 @@
       return found >= 0 ? optionLetter(found) : upper;
     }
 
-    // Existing matching / statement / assertion-reason formatting retained.
     function renderQuestionText(rawQuestion) {
       const raw = String(rawQuestion ?? "").replace(/\r\n?/g, "\n").trim(), escaped = escapeHTML(raw);
       const matchingHint = /(?:सूची\s*(?:[-–]?\s*[I1]|I|II)?|सुमेलित|मिलान\s*कीजिए|मिलाइए|मिलान\s*करें)/i.test(raw);
@@ -383,8 +421,10 @@
       if(!Array.isArray(items))return [];
       return items.map(x=>({id:String(x.id||""),exam:String(x.exam||x.id||"पुरानी परीक्षा"),set:String(x.set||""),questionCount:Number(x.questionCount||0),duration:parseDurationMinutes(x.duration),marks:parseScoreValue(x.marks,DEFAULT_MARKS),negativeMarks:parseScoreValue(x.negativeMarks,DEFAULT_NEGATIVE_MARKS),updatedAt:String(x.updatedAt||"")})).filter(x=>x.id);
     }
-    function applyExamCatalog(items) {
-      examSets=normalizeExamCatalog(items); safeWriteJSON(EXAM_CACHE_KEY,examSets);
+    function applyExamCatalog(items, saveTs = false) {
+      examSets=normalizeExamCatalog(items);
+      safeWriteJSON(EXAM_CACHE_KEY,examSets);
+      if (saveTs) safeWriteJSON(EXAM_CACHE_TS_KEY, Date.now());
       if(!examSets.length)$("exam-list").innerHTML='<p class="rounded-xl bg-amber-50 p-4 text-center text-sm text-amber-800">अभी कोई टेस्ट उपलब्ध नहीं है। Google Sheet से Firebase Sync करें।</p>';
       else renderExamButtons();
     }
@@ -392,15 +432,25 @@
       if(examListLoading)return; examListLoading=true;
       const list=$("exam-list"); $("home-error").classList.add("hidden"); $("refresh-btn").disabled=true;
       const local=safeReadJSON(EXAM_CACHE_KEY,[]);
+      const lastSyncTs = Number(safeReadJSON(EXAM_CACHE_TS_KEY, 0));
+      const isCacheFresh = !force && Array.isArray(local) && local.length && (Date.now() - lastSyncTs < CATALOG_TTL_MS);
+
       if((!examSets.length||force)&&Array.isArray(local)&&local.length){examSets=normalizeExamCatalog(local);renderExamButtons();}
+
+      if (isCacheFresh) {
+        $("refresh-btn").disabled = false;
+        examListLoading = false;
+        return;
+      }
+
       if(!examSets.length)list.innerHTML='<p class="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">परीक्षा सूची लोड हो रही है...</p>';
       else {const old=$("sync-status");if(old)old.remove();list.insertAdjacentHTML("afterbegin",'<p id="sync-status" class="mb-3 rounded-lg bg-blue-50 p-3 text-center text-xs text-blue-700">सूची अपडेट हो रही है...</p>');}
       try {
-        try { const snap=await getDocFromCache(doc(db,CATALOG_COLLECTION,CATALOG_DOCUMENT_ID)); if(snap.exists()){let items=snap.data().sets;if(typeof items==="string")items=JSON.parse(items);if(Array.isArray(items))applyExamCatalog(items);} } catch(e){console.info("Firestore local catalog cache empty:",e);}
-        const data=await getFreshFirestoreData(CATALOG_COLLECTION,CATALOG_DOCUMENT_ID,7000);
+        try { const snap=await getDocFromCache(doc(db,CATALOG_COLLECTION,CATALOG_DOCUMENT_ID)); if(snap.exists()){let items=snap.data().sets;if(typeof items==="string")items=JSON.parse(items);if(Array.isArray(items))applyExamCatalog(items, false);} } catch(e){console.info("Firestore local catalog cache empty:",e);}
+        const data=await getFreshFirestoreData(CATALOG_COLLECTION,CATALOG_DOCUMENT_ID,7000,force);
         let sets=data.sets;if(typeof sets==="string"){try{sets=JSON.parse(sets);}catch(_){throw new Error("Catalog JSON गलत है। Apps Script से Sync करें।");}}
         if(!Array.isArray(sets))throw new Error("Firebase Catalog नहीं मिला। Apps Script में Sync Questions चलाएँ।");
-        applyExamCatalog(sets);
+        applyExamCatalog(sets, true);
       } catch(e) {
         console.warn("Catalog refresh failed:",e);
         const offline=safeReadJSON(EXAM_CACHE_KEY,[]);
@@ -413,7 +463,7 @@
       const id=String(examId);
       if(answerKeyPrefetchPromise&&answerKeyPrefetchExamId===id)return answerKeyPrefetchPromise;
       answerKeyPrefetchExamId=id;
-      answerKeyPrefetchPromise=getFreshFirestoreData("exam_answer_keys",examId,8000).then(data=>{
+      answerKeyPrefetchPromise=getFreshFirestoreData("exam_answer_keys",examId,8000,false).then(data=>{
         const keys=parseJsonField(data.answerKeys,"Answer Keys"),expected=minCount||(currentExam&&String(currentExam.id)===id?questions.length:0);
         if(!expected||keys.length>=expected){saveAnswerCache(examId,keys);if(currentExam&&String(currentExam.id)===id)answerKeys=keys;}
         return keys;
@@ -431,13 +481,12 @@
         const id=currentExam.id; let data=await getQuestionCache(id); const fromCache=Boolean(data); answerKeys=getAnswerCache(id)||[];
         const keyPromise=!answerKeys.length?startAnswerKeyPrefetch(id,Number(currentExam.questionCount||0)):Promise.resolve(answerKeys);
         if(data) {
-          // Stale-while-revalidate: cached questions open first; fresh CDN data updates IndexedDB in background.
-          getFreshFirestoreData("exam_sets",id,7000).then(fresh=>{
+          getFreshFirestoreData("exam_sets",id,7000,false).then(fresh=>{
             const qs=parseJsonField(fresh.questions,"Questions");if(!qs.length)return;
             return saveQuestionCache(id,{questions:qs,duration:parseDurationMinutes(fresh.duration,currentExam?.duration||DEFAULT_DURATION_MINUTES),marks:parseScoreValue(fresh.marks,DEFAULT_MARKS),negativeMarks:parseScoreValue(fresh.negativeMarks,DEFAULT_NEGATIVE_MARKS),updatedAt:fresh.updatedAt||""});
           }).catch(e=>console.info("Background CDN refresh skipped:",e));
         } else {
-          const fresh=await getFreshFirestoreData("exam_sets",id,9000), qs=parseJsonField(fresh.questions,"Questions");
+          const fresh=await getFreshFirestoreData("exam_sets",id,9000,false), qs=parseJsonField(fresh.questions,"Questions");
           if(!qs.length)throw new Error("इस Set में कोई प्रश्न नहीं है।");
           data={questions:qs,duration:parseDurationMinutes(fresh.duration,currentExam.duration||DEFAULT_DURATION_MINUTES),marks:parseScoreValue(fresh.marks,DEFAULT_MARKS),negativeMarks:parseScoreValue(fresh.negativeMarks,DEFAULT_NEGATIVE_MARKS),updatedAt:fresh.updatedAt||""};
           await saveQuestionCache(id,data);
@@ -493,7 +542,7 @@
       }
       let lastError=null;
       for(let attempt=1;attempt<=2;attempt++){try{
-        const data=await getFreshFirestoreData("exam_answer_keys",currentExam.id,8000),keys=parseJsonField(data.answerKeys,"Answer Keys");
+        const data=await getFreshFirestoreData("exam_answer_keys",currentExam.id,8000,false),keys=parseJsonField(data.answerKeys,"Answer Keys");
         if(keys.length<questions.length)throw new Error(`Answer Key में ${keys.length} उत्तर हैं, जबकि ${questions.length} प्रश्न हैं।`);
         saveAnswerCache(currentExam.id,keys);answerKeys=keys;answerKeyPrefetchPromise=null;answerKeyPrefetchExamId="";return keys;
       }catch(e){lastError=e;if(attempt<2)await new Promise(r=>setTimeout(r,500));}}
@@ -542,7 +591,7 @@
       let index=examSets.findIndex(x=>x.id===previous.id);if(index<0){await loadExamSets(true);index=examSets.findIndex(x=>x.id===previous.id);}
       if(index<0)return alert("यह टेस्ट Live सूची में उपलब्ध नहीं है और IndexedDB Cache भी नहीं मिला।");await startTest(index);
     });
-    $("restart-btn").addEventListener("click",()=>{clearInterval(timerInterval);clearActiveTestState();questions=[];answerKeys=[];selectedAnswers={};currentExam=null;currentMarks=DEFAULT_MARKS;currentNegativeMarks=DEFAULT_NEGATIVE_MARKS;submitted=false;$("timer-wrap").classList.add("hidden");$("next-btn").disabled=false;$("submit-btn").disabled=false;showOnly("home-screen");loadExamSets(true);});
+    $("restart-btn").addEventListener("click",()=>{clearInterval(timerInterval);clearActiveTestState();questions=[];answerKeys=[];selectedAnswers={};currentExam=null;currentMarks=DEFAULT_MARKS;currentNegativeMarks=DEFAULT_NEGATIVE_MARKS;submitted=false;$("timer-wrap").classList.add("hidden");$("next-btn").disabled=false;$("submit-btn").disabled=false;showOnly("home-screen");loadExamSets(false);});
     $("refresh-btn").addEventListener("click",()=>loadExamSets(true));
 
     function restoreInterruptedTest() {
