@@ -155,7 +155,7 @@
       } finally { clearTimeout(timer); }
     }
 
-    async function fetchFirestoreDocumentRest(collectionName, documentId, timeoutMs = 6000) {
+    async function fetchFirestoreDocumentRest(collectionName, documentId, timeoutMs = 5000) {
       const url = `${FIRESTORE_API_BASE}/${encodeURIComponent(collectionName)}/${encodeURIComponent(documentId)}?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
       return fetchWithTimeout(url, timeoutMs, "no-store");
     }
@@ -199,14 +199,18 @@
         }
       }
       try {
-        const restDoc = await fetchFirestoreDocumentRest(collectionName, documentId, timeoutMs);
+        const restDoc = await fetchFirestoreDocumentRest(collectionName, documentId, Math.min(timeoutMs, 5000));
         return firestoreRestFieldsToJS(restDoc.fields || {});
       } catch (restError) {
         try {
           const snapshot = await getDocFromServer(doc(db, collectionName, documentId));
-          if (!snapshot.exists()) throw restError;
-          return snapshot.data() || {};
-        } catch (_) { throw restError; }
+          if (snapshot.exists()) return snapshot.data() || {};
+        } catch (_) {}
+        try {
+          const cachedSnap = await getDocFromCache(doc(db, collectionName, documentId));
+          if (cachedSnap.exists()) return cachedSnap.data() || {};
+        } catch (_) {}
+        throw restError;
       }
     }
 
@@ -342,104 +346,40 @@
     function escapeHTML(value) { return String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch])); }
 
     function parseJsonField(value, fieldName) {
-      // 1. Direct Array
       if (Array.isArray(value)) return value;
-
-      // 2. Firestore REST typed value & objects
       if (value && typeof value === "object") {
         if (value.arrayValue) {
           const arr = value.arrayValue.values || [];
           return arr.map(v => firestoreRestValueToJS(v));
         }
-
-        if (value.stringValue !== undefined) {
-          return parseJsonField(value.stringValue, fieldName);
-        }
-
-        if (value.mapValue) {
-          return parseJsonField(firestoreRestValueToJS(value), fieldName);
-        }
-
-        // 3. Object में answerKeys मौजूद है (Array या String)
-        if (value.answerKeys !== undefined) {
-          return parseJsonField(value.answerKeys, fieldName);
-        }
-
-        // 4. Firestore document format: { fields: { answerKeys: {...} } }
-        if (value.fields && value.fields.answerKeys !== undefined) {
-          return parseJsonField(value.fields.answerKeys, fieldName);
-        }
-
-        // 5. document wrapper
-        if (value.document && value.document.fields && value.document.fields.answerKeys !== undefined) {
-          return parseJsonField(value.document.fields.answerKeys, fieldName);
-        }
-
-        // 6. Numeric keys वाला object
-        const numKeys = Object.keys(value)
-          .filter(k => /^\d+$/.test(k))
-          .sort((a, b) => Number(a) - Number(b));
-
-        if (numKeys.length) {
-          return numKeys.map(k => value[k]);
-        }
+        if (value.stringValue !== undefined) return parseJsonField(value.stringValue, fieldName);
+        if (value.mapValue) return parseJsonField(firestoreRestValueToJS(value), fieldName);
+        if (value.answerKeys !== undefined) return parseJsonField(value.answerKeys, fieldName);
+        if (value.fields && value.fields.answerKeys !== undefined) return parseJsonField(value.fields.answerKeys, fieldName);
+        if (value.document && value.document.fields && value.document.fields.answerKeys !== undefined) return parseJsonField(value.document.fields.answerKeys, fieldName);
+        const numKeys = Object.keys(value).filter(k => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b));
+        if (numKeys.length) return numKeys.map(k => value[k]);
       }
-
-      // 7. JSON string
       if (typeof value === "string") {
         const raw = value.trim();
-
-        if (!raw) {
-          throw new Error(`${fieldName} खाली है।`);
-        }
-
+        if (!raw) throw new Error(`${fieldName} खाली है।`);
         try {
           const parsed = JSON.parse(raw);
-
-          if (Array.isArray(parsed)) {
-            return parsed;
-          }
-
+          if (Array.isArray(parsed)) return parsed;
           if (parsed && typeof parsed === "object") {
-            if (parsed.answerKeys !== undefined) {
-              return parseJsonField(parsed.answerKeys, fieldName);
-            }
-
-            if (parsed.fields && parsed.fields.answerKeys !== undefined) {
-              return parseJsonField(parsed.fields.answerKeys, fieldName);
-            }
-
-            const numKeys = Object.keys(parsed)
-              .filter(k => /^\d+$/.test(k))
-              .sort((a, b) => Number(a) - Number(b));
-
-            if (numKeys.length) {
-              return numKeys.map(k => parsed[k]);
-            }
-          }
-        } catch (_) {
-          // नीचे repaired JSON try होगा
-        }
-
-        // 8. हल्का JSON repair
-        try {
-          const repaired = raw
-            .replace(/\r?\n/g, " ")
-            .replace(/\}\s*\{/g, "},{")
-            .replace(/,\s*\]/g, "]");
-
-          const parsed2 = JSON.parse(repaired);
-
-          if (Array.isArray(parsed2)) {
-            return parsed2;
-          }
-
-          if (parsed2 && parsed2.answerKeys !== undefined) {
-            return parseJsonField(parsed2.answerKeys, fieldName);
+            if (parsed.answerKeys !== undefined) return parseJsonField(parsed.answerKeys, fieldName);
+            if (parsed.fields && parsed.fields.answerKeys !== undefined) return parseJsonField(parsed.fields.answerKeys, fieldName);
+            const numKeys = Object.keys(parsed).filter(k => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b));
+            if (numKeys.length) return numKeys.map(k => parsed[k]);
           }
         } catch (_) {}
+        try {
+          const repaired = raw.replace(/\r?\n/g, " ").replace(/\}\s*\{/g, "},{").replace(/,\s*\]/g, "]");
+          const parsed2 = JSON.parse(repaired);
+          if (Array.isArray(parsed2)) return parsed2;
+          if (parsed2 && parsed2.answerKeys !== undefined) return parseJsonField(parsed2.answerKeys, fieldName);
+        } catch (_) {}
       }
-
       throw new Error(`${fieldName} का डेटा सही JSON Array नहीं है।`);
     }
 
