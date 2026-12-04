@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
-  <!-- FAST CDN + INDEXEDDB + ANTI-COPY BUILD -->
+  <!-- FAST CDN + STATIC JSON + INDEXEDDB + ANTI-COPY BUILD -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0f172a">
@@ -34,6 +34,15 @@
     .matching-head { font-weight:800; color:#1e40af; background:#eff6ff; }
     .statement-item { border:1px solid #e2e8f0; border-radius:.65rem; padding:.7rem; background:#f8fafc; white-space:pre-wrap; }
     @media (max-width:480px) { .matching-grid { gap:.35rem; } .matching-cell { padding:.5rem; font-size:.9rem; } }
+
+    /* Added: Professional Catalog & Set Card Styling */
+    .catalog-card-lavender { background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%); border: 1.5px solid #c4b5fd; }
+    .catalog-card-peach { background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); border: 1.5px solid #fdba74; }
+    .catalog-card-mint { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1.5px solid #86efac; }
+    .catalog-card-sky { background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border: 1.5px solid #7dd3fc; }
+    .catalog-icon-badge { width: 46px; height: 46px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0; background: #ffffff; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08); }
+    .set-row-card { border: 1.5px solid #bae6fd; background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05); }
+    .set-action-pill { border: 1.5px solid #cbd5e1; background: #ffffff; border-radius: 10px; padding: 6px 12px; font-weight: 700; font-size: 0.78rem; color: #0f172a; display: inline-flex; align-items: center; gap: 6px; }
   </style>
 </head>
 <body class="min-h-screen bg-slate-100 text-slate-800 no-copy">
@@ -46,12 +55,12 @@
     </header>
 
     <section id="home-screen" class="relative rounded-2xl bg-white p-5 shadow-sm sm:p-7">
-      <div class="mb-6 text-center pr-20 sm:pr-24">
+      <div class="mb-6 text-center">
         <h2 class="text-2xl font-extrabold">अपना Mock Test चुनें</h2>
-        <p class="mt-1 text-sm text-slate-500">Exam चुनें और उसके अंदर अपना Set शुरू करें।</p>
+        <p class="mt-1 text-sm text-slate-500">Exam / Category चुनें और उसके अंदर अपना Set शुरू करें।</p>
       </div>
       <div class="mb-3 flex items-center justify-between gap-2">
-        <h3 class="font-bold">उपलब्ध Mock Tests</h3>
+        <h3 id="catalog-heading" class="font-bold">★ Practice Set</h3>
         <button id="refresh-btn" class="text-sm font-semibold text-blue-600">↻ Refresh</button>
       </div>
       <div id="exam-list" class="space-y-3"><p class="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">परीक्षा सूची लोड हो रही है...</p></div>
@@ -119,6 +128,7 @@
       appId: "1:920402481093:web:6060437a9da681829245ac"
     };
 
+    const STATIC_DATA_BASE_URL = "./data";
     const CDN_BASE_URL = "https://sparkling-night-b2f0.funnyman88630.workers.dev";
     const WHATSAPP_CHANNEL = "https://whatsapp.com/channel/0029VbDhZFYHVvTf3SwpJI1E";
     const DEFAULT_DURATION_MINUTES = 10, DEFAULT_MARKS = 1, DEFAULT_NEGATIVE_MARKS = 0;
@@ -181,6 +191,23 @@
       const isQuestion = collectionName === "exam_sets";
       const isAnswerKey = collectionName === "exam_answer_keys";
       if (isCatalog || isQuestion || isAnswerKey) {
+        const staticPath = isCatalog
+          ? `${STATIC_DATA_BASE_URL}/catalog.json`
+          : isQuestion
+            ? `${STATIC_DATA_BASE_URL}/questions/${encodeURIComponent(documentId)}.json`
+            : `${STATIC_DATA_BASE_URL}/answer-keys/${encodeURIComponent(documentId)}.json`;
+
+        try {
+          const staticData = await fetchWithTimeout(staticPath, timeoutMs, forceFresh ? "no-store" : "default");
+          const hasExpectedShape =
+            (isCatalog && (Array.isArray(staticData?.sets) || typeof staticData?.sets === "string")) ||
+            (isQuestion && (Array.isArray(staticData?.questions) || typeof staticData?.questions === "string")) ||
+            (isAnswerKey && (Array.isArray(staticData?.answerKeys) || typeof staticData?.answerKeys === "string"));
+          if (staticData && typeof staticData === "object" && hasExpectedShape) return staticData;
+        } catch (staticError) {
+          console.info("Static JSON not used, trying Worker CDN:", staticError);
+        }
+
         try {
           const path = isCatalog
             ? "/catalog"
@@ -225,6 +252,7 @@
     const IDB_NAME = "FTE_LOCAL_TEST_CACHE_V2", IDB_STORE = "questionBundles";
     let testEndsAt = 0, activeTestSaveTimer = null, examListLoading = false, startingTest = false;
     let answerKeyPrefetchPromise = null, answerKeyPrefetchExamId = "";
+    let selectedCatalogExam = null;
 
     function openQuestionDB() {
       return new Promise((resolve, reject) => {
@@ -435,25 +463,166 @@
     function optionTextForAnswer(answer, options) { return /^[A-E]$/.test(answer) ? (options[answer.charCodeAt(0)-65] || "") : ""; }
     function showHomeError(message) { $("home-error").textContent = message; $("home-error").classList.remove("hidden"); }
 
+    function getCatalogCardTheme(index, examName) {
+      const label = String(examName || "").toLowerCase();
+      if (label.includes("current") || label.includes("notes") || label.includes("करंट")) {
+        return { cardClass: "catalog-card-peach", icon: "📰" };
+      }
+      if (label.includes("bihar") || label.includes("gk") || label.includes("इतिहास") || label.includes("संविधान") || label.includes("भूगोल")) {
+        return { cardClass: "catalog-card-mint", icon: "📘" };
+      }
+      const themes = [
+        { cardClass: "catalog-card-lavender", icon: "📝" },
+        { cardClass: "catalog-card-sky", icon: "📚" },
+        { cardClass: "catalog-card-peach", icon: "🎯" },
+        { cardClass: "catalog-card-mint", icon: "🏆" }
+      ];
+      return themes[index % themes.length];
+    }
+
+    function renderArchivedHistorySection(activeIds) {
+      const archived = [];
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (!key || !key.startsWith(HISTORY_PREFIX)) continue;
+          const id = key.slice(HISTORY_PREFIX.length);
+          if (activeIds.has(id)) continue;
+          const attempts = getTestHistory(id);
+          if (attempts.length) {
+            const last = attempts[attempts.length - 1];
+            archived.push({ id, exam: last.exam || "पुरानी परीक्षा", set: last.set || "", count: attempts.length });
+          }
+        }
+      } catch (e) { console.warn(e); }
+      if (!archived.length) return "";
+      return `<div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4"><h3 class="mb-3 font-bold text-amber-900">📚 पुराने हटाए गए Sets की History</h3><div class="space-y-2">${archived.map(x => `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-3"><div><p class="font-semibold">${escapeHTML(x.exam)}${x.set ? " — " + escapeHTML(x.set) : ""}</p><p class="text-xs text-green-700">✓ टेस्ट पूरा · ${x.count} प्रयास</p></div><button data-view-result="${escapeHTML(x.id)}" class="rounded-lg bg-slate-700 px-3 py-2 text-xs font-bold text-white">Result देखें</button></div>`).join("")}</div></div>`;
+    }
+
     function renderExamButtons() {
       const list = $("exam-list"), grouped = new Map();
-      examSets.forEach((item,index)=>{ const name=item.exam||"अन्य परीक्षा"; if(!grouped.has(name))grouped.set(name,[]); grouped.get(name).push({...item,index}); });
-      list.innerHTML = [...grouped.entries()].map(([examName,sets,],groupIndex)=>`
-        <article class="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <button type="button" data-exam-toggle="${groupIndex}" aria-expanded="${groupIndex===0?"true":"false"}" class="flex w-full items-center justify-between gap-3 bg-slate-50 p-4 text-left hover:bg-blue-50">
-            <span class="min-w-0"><span class="block font-bold text-slate-800">${escapeHTML(examName)}</span><span class="mt-1 block text-xs text-slate-500">${sets.length} Set उपलब्ध</span></span><span class="text-lg font-bold text-blue-700">${groupIndex===0?"−":"+"}</span>
-          </button>
-          <div data-exam-panel="${groupIndex}" class="${groupIndex===0?"":"hidden"} space-y-3 border-t border-slate-100 p-3">
-            ${sets.map(item=>{const attempts=getTestHistory(item.id).length;return `<div class="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center"><div class="min-w-0"><h4 class="font-semibold">${escapeHTML(item.set||"मुख्य Set")}</h4><p class="mt-1 text-xs text-slate-500">${item.questionCount||"प्रश्न"} प्रश्न · ${parseDurationMinutes(item.duration)} मिनट</p></div><div class="flex flex-wrap items-center gap-2">${attempts?`<span class="rounded-lg bg-green-50 px-3 py-2 text-xs font-bold text-green-700">✓ टेस्ट पूरा · ${attempts} प्रयास</span><button data-view-result="${escapeHTML(item.id)}" class="rounded-lg bg-slate-700 px-3 py-2.5 text-xs font-bold text-white">Result देखें</button>`:""}<button data-start-index="${item.index}" class="shrink-0 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700">${attempts?"Retry Test":"Start Test"}</button></div></div>`;}).join("")}
-          </div>
-        </article>`).join("");
+      examSets.forEach((item, index) => {
+        const name = item.exam || "अन्य परीक्षा";
+        if (!grouped.has(name)) grouped.set(name, []);
+        grouped.get(name).push({ ...item, index });
+      });
 
-      const activeIds=new Set(examSets.map(x=>String(x.id))), archived=[];
-      try { for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(!key||!key.startsWith(HISTORY_PREFIX))continue;const id=key.slice(HISTORY_PREFIX.length);if(activeIds.has(id))continue;const attempts=getTestHistory(id);if(attempts.length){const last=attempts[attempts.length-1];archived.push({id,exam:last.exam||"पुरानी परीक्षा",set:last.set||"",count:attempts.length});}} } catch(e){console.warn(e);}
-      if(archived.length) list.innerHTML+=`<div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4"><h3 class="mb-3 font-bold text-amber-900">📚 पुराने हटाए गए Sets की History</h3><div class="space-y-2">${archived.map(x=>`<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-3"><div><p class="font-semibold">${escapeHTML(x.exam)}${x.set?" — "+escapeHTML(x.set):""}</p><p class="text-xs text-green-700">✓ टेस्ट पूरा · ${x.count} प्रयास</p></div><button data-view-result="${escapeHTML(x.id)}" class="rounded-lg bg-slate-700 px-3 py-2 text-xs font-bold text-white">Result देखें</button></div>`).join("")}</div></div>`;
-      list.querySelectorAll("[data-exam-toggle]").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.examToggle,p=list.querySelector(`[data-exam-panel="${id}"]`),open=!p.classList.contains("hidden");p.classList.toggle("hidden",open);b.setAttribute("aria-expanded",String(!open));b.querySelector("span:last-child").textContent=open?"+":"−";}));
-      list.querySelectorAll("[data-start-index]").forEach(b=>b.addEventListener("click",()=>startTest(Number(b.dataset.startIndex))));
-      list.querySelectorAll("[data-view-result]").forEach(b=>b.addEventListener("click",()=>showSavedResult(b.dataset.viewResult)));
+      const activeIds = new Set(examSets.map(x => String(x.id)));
+      const examEntries = [...grouped.entries()];
+
+      if (selectedCatalogExam && grouped.has(selectedCatalogExam)) {
+        const sets = grouped.get(selectedCatalogExam) || [];
+        $("catalog-heading").textContent = `★ ${selectedCatalogExam} (${sets.length} Set)`;
+        list.innerHTML = `
+          <div class="mb-3 flex items-center justify-between gap-2">
+            <button type="button" id="back-to-catalog-btn" class="rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100">← सभी Exam / Category</button>
+            <span class="text-xs font-semibold text-slate-500">${sets.length} Set उपलब्ध</span>
+          </div>
+          <div class="space-y-3">
+            ${sets.map(item => {
+              const attempts = getTestHistory(item.id).length;
+              const qLabel = item.questionCount ? `${item.questionCount} Question` : "प्रश्न Set";
+              const dLabel = `${parseDurationMinutes(item.duration)} Min`;
+              return `
+                <div class="set-row-card flex flex-col justify-between gap-3 rounded-2xl p-4 sm:flex-row sm:items-center">
+                  <div class="flex items-start gap-3 min-w-0">
+                    <div class="catalog-icon-badge">📄</div>
+                    <div class="min-w-0">
+                      <h4 class="font-bold text-slate-900 text-base">${escapeHTML(item.set || "मुख्य Set")}</h4>
+                      <p class="mt-1 text-xs font-medium text-slate-600">${qLabel} · ${dLabel} · +${item.marks} / -${item.negativeMarks}</p>
+                      ${attempts ? `<p class="mt-1 text-xs font-bold text-green-700">✓ टेस्ट पूरा · ${attempts} प्रयास</p>` : ""}
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    ${attempts ? `<button data-view-result="${escapeHTML(item.id)}" class="set-action-pill hover:bg-slate-50">📊 Result</button>` : ""}
+                    <button data-start-index="${item.index}" class="set-action-pill hover:bg-blue-50">${attempts ? "↻ Retry" : "▶ Start"} <span class="text-blue-700">🔓</span></button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+          ${renderArchivedHistorySection(activeIds)}
+        `;
+
+        const backBtn = $("back-to-catalog-btn");
+        if (backBtn) {
+          backBtn.addEventListener("click", () => {
+            selectedCatalogExam = null;
+            renderExamButtons();
+          });
+        }
+        list.querySelectorAll("[data-start-index]").forEach(b => b.addEventListener("click", () => startTest(Number(b.dataset.startIndex))));
+        list.querySelectorAll("[data-view-result]").forEach(b => b.addEventListener("click", () => showSavedResult(b.dataset.viewResult)));
+        return;
+      }
+
+      selectedCatalogExam = null;
+      $("catalog-heading").textContent = "★ Practice Set";
+
+      const quickStrip = examEntries.length > 1 ? `
+        <div class="mb-4">
+          <p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Quick Sets</p>
+          <div class="flex gap-2.5 overflow-x-auto pb-1">
+            ${examEntries.slice(0, 4).map(([examName, sets], idx) => {
+              const totalQs = sets.reduce((sum, s) => sum + (Number(s.questionCount) || 0), 0);
+              return `
+                <button type="button" data-open-catalog="${escapeHTML(examName)}" class="catalog-card-lavender min-w-[175px] shrink-0 rounded-2xl p-3 text-left transition hover:-translate-y-0.5">
+                  <p class="line-clamp-2 text-sm font-extrabold text-slate-900">${escapeHTML(examName)}</p>
+                  <p class="mt-1 text-[11px] font-semibold text-slate-600">${sets.length} Set${totalQs ? ` · ${totalQs} Qs` : ""}</p>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      const gridCards = `
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          ${examEntries.map(([examName, sets], idx) => {
+            const theme = getCatalogCardTheme(idx, examName);
+            const totalQs = sets.reduce((sum, s) => sum + (Number(s.questionCount) || 0), 0);
+            const totalAttempts = sets.reduce((sum, s) => sum + getTestHistory(s.id).length, 0);
+            return `
+              <button type="button" data-open-catalog="${escapeHTML(examName)}" class="${theme.cardClass} flex items-center gap-3.5 rounded-2xl p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md">
+                <div class="catalog-icon-badge">${theme.icon}</div>
+                <div class="min-w-0 flex-1">
+                  <p class="font-extrabold text-slate-900 leading-snug">${escapeHTML(examName)}</p>
+                  <p class="mt-1 text-xs font-semibold text-slate-600">${sets.length} Set${totalQs ? ` · ${totalQs} Questions` : ""}</p>
+                  ${totalAttempts ? `<p class="mt-1 text-[11px] font-bold text-emerald-700">✓ ${totalAttempts} Attempt</p>` : ""}
+                </div>
+                <span class="text-sm font-bold text-slate-500">›</span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      `;
+
+      const chapterSection = examEntries.length >= 2 ? `
+        <div class="mt-5 pt-4 border-t border-slate-100">
+          <h4 class="mb-2.5 text-sm font-extrabold text-slate-800">★ Chapter & Set Wise Practice</h4>
+          <div class="flex gap-2.5 overflow-x-auto pb-1">
+            ${examEntries.map(([examName, sets], idx) => {
+              const theme = getCatalogCardTheme(idx + 1, examName);
+              return `
+                <button type="button" data-open-catalog="${escapeHTML(examName)}" class="${theme.cardClass} min-w-[140px] shrink-0 rounded-2xl p-3 text-left transition hover:-translate-y-0.5">
+                  <p class="line-clamp-1 text-sm font-extrabold text-slate-900">${escapeHTML(examName)}</p>
+                  <p class="mt-1 text-xs font-semibold text-slate-600">${sets.length} Test Set</p>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      list.innerHTML = quickStrip + gridCards + chapterSection + renderArchivedHistorySection(activeIds);
+
+      list.querySelectorAll("[data-open-catalog]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedCatalogExam = btn.dataset.openCatalog;
+          renderExamButtons();
+        });
+      });
+      list.querySelectorAll("[data-view-result]").forEach(b => b.addEventListener("click", () => showSavedResult(b.dataset.viewResult)));
     }
 
     function normalizeExamCatalog(items) {
