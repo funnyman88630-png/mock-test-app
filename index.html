@@ -1,23 +1,28 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
-  <!-- FAST CDN + STATIC JSON + INDEXEDDB + ANTI-COPY BUILD -->
+  <!-- FAST CDN + STATIC JSON + INDEXEDDB + LAZY MATHJAX + HINDI SAFE + PRELOAD + CHUNKED REVIEW -->
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0f172a">
   <title>Free Test Education | Online Mock Test</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     window.MathJax = {
-      tex: { inlineMath: [['\\(', '\\)'], ['$', '$']], displayMath: [['\\[', '\\]']] },
-      options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] }
+      tex: { inlineMath: [['\\(', '\\)'], ['$', '$']], displayMath: [['\\[', '\\]'], ['$$', '$$']] },
+      options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+      startup: { typeset: false }
     };
   </script>
-  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
   <style>
     html, body {
       max-width: 100%;
       overflow-x: hidden;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+      box-sizing: border-box;
     }
     body, .no-copy {
       -webkit-user-select: none;
@@ -51,7 +56,7 @@
       overflow-x: auto;
     }
 
-    /* Added: Professional Catalog & Set Card Styling */
+    /* Professional Catalog & Set Card Styling */
     .catalog-card-lavender { background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%); border: 1.5px solid #c4b5fd; }
     .catalog-card-peach { background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); border: 1.5px solid #fdba74; }
     .catalog-card-mint { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1.5px solid #86efac; }
@@ -107,11 +112,29 @@
         <p id="rank-line" class="mb-5 text-sm font-semibold text-slate-700"></p>
         <div class="flex flex-col justify-center gap-3 sm:flex-row"><button id="share-btn" class="rounded-xl bg-green-600 px-5 py-3 font-bold text-white hover:bg-green-700">📱 WhatsApp पर Score शेयर करें</button></div>
       </div>
-      <div class="mt-7 w-full max-w-full"><h3 class="mb-3 text-lg font-bold">उत्तर और Explanation</h3><div id="answer-review" class="w-full max-w-full space-y-3"></div></div>
+      <div class="mt-7 w-full max-w-full">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-lg font-bold">उत्तर और Explanation</h3>
+          <button type="button" id="show-all-review-btn" class="hidden rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100">सभी Explanation दिखाएँ</button>
+        </div>
+        <div id="answer-review" class="w-full max-w-full space-y-3"></div>
+      </div>
       <button id="retry-btn" class="mt-6 w-full rounded-xl bg-blue-600 px-5 py-3 font-bold text-white hover:bg-blue-700">↻ Retry Test</button>
       <button id="restart-btn" class="mt-3 w-full rounded-xl bg-slate-800 px-5 py-3 font-bold text-white hover:bg-slate-900">← वापस परीक्षा सूची पर जाएँ</button>
     </section>
   </main>
+
+  <!-- Custom Submit Confirmation Modal -->
+  <div id="submit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+      <h3 class="text-lg font-extrabold text-slate-900">टेस्ट जमा करें?</h3>
+      <p id="submit-modal-msg" class="mt-2 text-sm text-slate-600"></p>
+      <div class="mt-5 flex justify-end gap-2.5">
+        <button type="button" id="cancel-submit-btn" class="rounded-xl bg-slate-200 px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-300">रद्द करें</button>
+        <button type="button" id="confirm-submit-btn" class="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-700">✓ हाँ, Submit करें</button>
+      </div>
+    </div>
+  </div>
 
   <script>
     document.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -143,11 +166,12 @@
       appId: "1:920402481093:web:6060437a9da681829245ac"
     };
 
-    const STATIC_DATA_BASE_URL = "./data";
+    const STATIC_DATA_BASE_URL = "https://mock-test-app2.pages.dev/data";
     const CDN_BASE_URL = "https://sparkling-night-b2f0.funnyman88630.workers.dev";
     const WHATSAPP_CHANNEL = "https://whatsapp.com/channel/0029VbDhZFYHVvTf3SwpJI1E";
     const DEFAULT_DURATION_MINUTES = 10, DEFAULT_MARKS = 1, DEFAULT_NEGATIVE_MARKS = 0;
     const CATALOG_TTL_MS = 5 * 60 * 1000;
+    const REVIEW_CHUNK_SIZE = 20;
 
     const app = initializeApp(firebaseConfig);
     let db;
@@ -160,6 +184,67 @@
 
     const FIRESTORE_API_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
     const CATALOG_COLLECTION = "exam_catalog", CATALOG_DOCUMENT_ID = "all_sets";
+
+    // --- HINDI SAFE + LAZY MATHJAX HELPERS ---
+    let mathJaxLoadPromise = null;
+
+    function sanitizeHindiMathText(raw) {
+      let text = String(raw ?? "");
+      if (!text) return "";
+
+      text = text.replace(/\$([^$\n]+)\$/g, (match, inner) => {
+        if (/[\u0900-\u097F]/.test(inner)) {
+          return inner
+            .replace(/\\text\s*\{([^}]*)\}/g, "$1")
+            .replace(/\\mathrm\s*\{([^}]*)\}/g, "$1")
+            .replace(/\\times/g, "×")
+            .replace(/\\div/g, "÷")
+            .replace(/\\pm/g, "±")
+            .replace(/\\leq/g, "≤")
+            .replace(/\\geq/g, "≥")
+            .replace(/\\neq/g, "≠")
+            .replace(/\\degree|\^\\circ/g, "°")
+            .replace(/\s+/g, " ")
+            .trim();
+        }
+        return match;
+      });
+
+      text = text.replace(/\\text\s*\{([^}]*[\u0900-\u097F][^}]*)\}/g, "$1");
+      return text;
+    }
+
+    function needsComplexMathJax(text) {
+      const cleaned = sanitizeHindiMathText(text);
+      if (!cleaned) return false;
+      return /\\(frac|dfrac|tfrac|sqrt|int|sum|prod|lim|sin|cos|tan|log|ln|theta|alpha|beta|gamma|pi|infty|vec|overline|underline|binom|matrix|pmatrix|bmatrix|left|right)|(\$\$[\s\S]+?\$\$)|(\\\([\s\S]+?\\\))|(\\\[[\s\S]+?\\\])|(\$[^$\n]*[\^_\\{}][^$\n]*\$)/.test(cleaned);
+    }
+
+    function ensureMathJaxLoaded() {
+      if (window.MathJax?.typesetPromise) return Promise.resolve(window.MathJax);
+      if (mathJaxLoadPromise) return mathJaxLoadPromise;
+      mathJaxLoadPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js";
+        script.async = true;
+        script.onload = () => resolve(window.MathJax);
+        script.onerror = (err) => {
+          mathJaxLoadPromise = null;
+          reject(err);
+        };
+        document.head.appendChild(script);
+      });
+      return mathJaxLoadPromise;
+    }
+
+    function typesetContainerIfMath(container, rawTextToCheck) {
+      if (!container || !needsComplexMathJax(rawTextToCheck)) return;
+      ensureMathJaxLoaded()
+        .then((mjx) => {
+          if (mjx?.typesetPromise) return mjx.typesetPromise([container]);
+        })
+        .catch((e) => console.warn("MathJax:", e));
+    }
 
     async function fetchWithTimeout(url, timeoutMs = 7000, useCache = "default") {
       const controller = new AbortController();
@@ -268,6 +353,9 @@
     let testEndsAt = 0, activeTestSaveTimer = null, examListLoading = false, startingTest = false;
     let answerKeyPrefetchPromise = null, answerKeyPrefetchExamId = "";
     let selectedCatalogExam = null;
+    let pendingSubmitAction = null;
+    let renderedReviewCount = 0;
+    const preloadedSetIds = new Set();
 
     function openQuestionDB() {
       return new Promise((resolve, reject) => {
@@ -332,7 +420,7 @@
       } catch (e) { console.warn("IndexedDB read failed:", e); }
       const legacy = safeReadJSON("FTE_QUESTION_CACHE_V1_" + String(examId));
       if (legacy && Array.isArray(legacy.questions) && legacy.questions.length) {
-        await saveQuestionCache(examId, legacy);
+        saveQuestionCache(examId, legacy).catch(() => {});
         return legacy;
       }
       return null;
@@ -342,6 +430,47 @@
       const cached = safeReadJSON(answerCacheKey(examId));
       return cached && Array.isArray(cached.answerKeys) ? cached.answerKeys : null;
     }
+
+    // --- BACKGROUND SET PRELOADER ---
+    async function preloadSetSilent(item) {
+      if (!item?.id) return;
+      const id = String(item.id);
+      if (preloadedSetIds.has(id)) return;
+      preloadedSetIds.add(id);
+      try {
+        const existing = await getQuestionCache(id);
+        if (!existing) {
+          const fresh = await getFreshFirestoreData("exam_sets", id, 6000, false);
+          const qs = parseJsonField(fresh.questions, "Questions");
+          if (qs.length) {
+            await saveQuestionCache(id, {
+              questions: qs,
+              duration: parseDurationMinutes(fresh.duration, item.duration || DEFAULT_DURATION_MINUTES),
+              marks: parseScoreValue(fresh.marks, DEFAULT_MARKS),
+              negativeMarks: parseScoreValue(fresh.negativeMarks, DEFAULT_NEGATIVE_MARKS),
+              updatedAt: fresh.updatedAt || ""
+            });
+          }
+        }
+        if (!getAnswerCache(id)) {
+          const keyData = await getFreshFirestoreData("exam_answer_keys", id, 6000, false);
+          const keys = parseJsonField(keyData.answerKeys, "Answer Keys");
+          if (keys.length) saveAnswerCache(id, keys);
+        }
+      } catch (_) {}
+    }
+
+    function scheduleBackgroundPreload(items) {
+      if (!Array.isArray(items) || !items.length) return;
+      const targets = items.slice(0, 3);
+      const run = () => targets.forEach(item => preloadSetSilent(item));
+      if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(run, { timeout: 1500 });
+      } else {
+        setTimeout(run, 300);
+      }
+    }
+
     function saveActiveTestState() {
       if (!currentExam || !questions.length || submitted) return;
       safeWriteJSON(ACTIVE_TEST_KEY, { examId: currentExam.id, exam: currentExam.exam, set: currentExam.set, duration: currentExam.duration, marks: currentMarks, negativeMarks: currentNegativeMarks, questions, selectedAnswers, currentIndex, endsAt: testEndsAt, savedAt: Date.now() });
@@ -441,7 +570,8 @@
     }
 
     function renderQuestionText(rawQuestion) {
-      const raw = String(rawQuestion ?? "").replace(/\r\n?/g, "\n").trim(), escaped = escapeHTML(raw);
+      const cleaned = sanitizeHindiMathText(rawQuestion);
+      const raw = String(cleaned ?? "").replace(/\r\n?/g, "\n").trim(), escaped = escapeHTML(raw);
       const matchingHint = /(?:सूची\s*(?:[-–]?\s*[I1]|I|II)?|सुमेलित|मिलान\s*कीजिए|मिलाइए|मिलान\s*करें)/i.test(raw);
       if (matchingHint) {
         const colonPos = raw.search(/[:：]/), searchFrom = colonPos >= 0 ? colonPos + 1 : 0;
@@ -475,7 +605,10 @@
       }
       return `<div class="question-structured">${escaped}</div>`;
     }
-    function optionTextForAnswer(answer, options) { return /^[A-E]$/.test(answer) ? (options[answer.charCodeAt(0)-65] || "") : ""; }
+    function optionTextForAnswer(answer, options) {
+      if (!/^[A-E]$/.test(answer)) return "";
+      return sanitizeHindiMathText(options[answer.charCodeAt(0)-65] || "");
+    }
     function showHomeError(message) { $("home-error").textContent = message; $("home-error").classList.remove("hidden"); }
 
     function getCatalogCardTheme(index, examName) {
@@ -533,6 +666,7 @@
 
       if (selectedCatalogExam && grouped.has(selectedCatalogExam)) {
         const sets = grouped.get(selectedCatalogExam) || [];
+        scheduleBackgroundPreload(sets);
         $("catalog-heading").textContent = `★ ${selectedCatalogExam} (${sets.length} Set)`;
         list.innerHTML = `
           <div class="mb-3 flex items-center justify-between gap-2">
@@ -578,13 +712,14 @@
       }
 
       selectedCatalogExam = null;
+      scheduleBackgroundPreload(examSets);
       $("catalog-heading").textContent = "★ Practice Set";
 
       const quickStrip = examEntries.length > 1 ? `
         <div class="mb-4">
           <p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Quick Sets</p>
           <div class="flex gap-2.5 overflow-x-auto pb-1">
-            ${examEntries.slice(0, 4).map(([examName, sets], idx) => {
+            ${examEntries.slice(0, 4).map(([examName, sets]) => {
               const totalQs = sets.reduce((sum, s) => sum + (Number(s.questionCount) || 0), 0);
               return `
                 <button type="button" data-open-catalog="${escapeHTML(examName)}" class="catalog-card-lavender min-w-[175px] shrink-0 rounded-2xl p-3 text-left transition hover:-translate-y-0.5">
@@ -715,13 +850,15 @@
         if(data) {
           getFreshFirestoreData("exam_sets",id,7000,false).then(fresh=>{
             const qs=parseJsonField(fresh.questions,"Questions");if(!qs.length)return;
-            return saveQuestionCache(id,{questions:qs,duration:parseDurationMinutes(fresh.duration,currentExam?.duration||DEFAULT_DURATION_MINUTES),marks:parseScoreValue(fresh.marks,DEFAULT_MARKS),negativeMarks:parseScoreValue(fresh.negativeMarks,DEFAULT_NEGATIVE_MARKS),updatedAt:fresh.updatedAt||""});
+            saveQuestionCache(id,{questions:qs,duration:parseDurationMinutes(fresh.duration,currentExam?.duration||DEFAULT_DURATION_MINUTES),marks:parseScoreValue(fresh.marks,DEFAULT_MARKS),negativeMarks:parseScoreValue(fresh.negativeMarks,DEFAULT_NEGATIVE_MARKS),updatedAt:fresh.updatedAt||""}).catch(err=>console.warn("Question cache save failed:",err));
           }).catch(e=>console.info("Background CDN refresh skipped:",e));
         } else {
           const fresh=await getFreshFirestoreData("exam_sets",id,9000,false), qs=parseJsonField(fresh.questions,"Questions");
           if(!qs.length)throw new Error("इस Set में कोई प्रश्न नहीं है।");
           data={questions:qs,duration:parseDurationMinutes(fresh.duration,currentExam.duration||DEFAULT_DURATION_MINUTES),marks:parseScoreValue(fresh.marks,DEFAULT_MARKS),negativeMarks:parseScoreValue(fresh.negativeMarks,DEFAULT_NEGATIVE_MARKS),updatedAt:fresh.updatedAt||""};
-          await saveQuestionCache(id,data);
+          saveQuestionCache(id,data).catch(err => {
+            console.warn("Question cache save failed:", err);
+          });
         }
         if(!Array.isArray(data.questions)||!data.questions.length)throw new Error("इस Set के सेव प्रश्न सही नहीं हैं।");
         questions=data.questions;currentExam.duration=parseDurationMinutes(data.duration,currentExam.duration||DEFAULT_DURATION_MINUTES);
@@ -751,19 +888,43 @@
     function renderQuestion() {
       const q=questions[currentIndex],options=Array.isArray(q.options)?q.options:[],count=getQuestionOptionCount(q),selected=selectedAnswers[currentIndex]||"",imageUrl=normalizeImageUrl(q.imageUrl);
       const image=imageUrl?`<img src="${escapeHTML(imageUrl)}" alt="Question image" loading="lazy" referrerpolicy="no-referrer" class="mx-auto my-4 max-h-64 max-w-full rounded-xl object-contain" onerror="this.style.display='none'">`:"";
+      const cleanedOptions = options.slice(0,count).map(opt => sanitizeHindiMathText(opt));
       $("progress-label").textContent=`प्रश्न ${currentIndex+1} / ${questions.length}`;$("progress-bar").style.width=`${((currentIndex+1)/questions.length)*100}%`;
-      $("question-card").innerHTML=`<p class="mb-3 text-sm font-bold text-blue-700">Question ${currentIndex+1}</p><div class="text-lg font-semibold leading-relaxed">${renderQuestionText(q.question)}</div>${image}<div class="mt-5 space-y-3">${options.slice(0,count).map((option,i)=>{const letter=optionLetter(i);return `<label class="option-card flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3.5 transition hover:bg-slate-50"><input class="mt-1 h-4 w-4 shrink-0 accent-blue-600" type="radio" name="answer" value="${letter}" ${selected===letter?"checked":""}><span class="font-semibold">${letter}.</span><span class="whitespace-pre-wrap">${escapeHTML(option)}</span></label>`;}).join("")}</div>`;
-      if(window.MathJax?.typesetPromise)window.MathJax.typesetPromise([$("question-card")]).catch(e=>console.warn("MathJax:",e));
+      $("question-card").innerHTML=`<p class="mb-3 text-sm font-bold text-blue-700">Question ${currentIndex+1}</p><div class="text-lg font-semibold leading-relaxed">${renderQuestionText(q.question)}</div>${image}<div class="mt-5 space-y-3">${cleanedOptions.map((option,i)=>{const letter=optionLetter(i);return `<label class="option-card flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3.5 transition hover:bg-slate-50"><input class="mt-1 h-4 w-4 shrink-0 accent-blue-600" type="radio" name="answer" value="${letter}" ${selected===letter?"checked":""}><span class="font-semibold">${letter}.</span><span class="whitespace-pre-wrap">${escapeHTML(option)}</span></label>`;}).join("")}</div>`;
+
+      const combinedText = `${q.question || ""}\n${cleanedOptions.join("\n")}`;
+      typesetContainerIfMath($("question-card"), combinedText);
+
       $("question-card").querySelectorAll('input[name="answer"]').forEach(input=>input.addEventListener("change",()=>{selectedAnswers[currentIndex]=input.value;saveActiveTestState();}));
       $("prev-btn").disabled=currentIndex===0;$("next-btn").textContent=currentIndex===questions.length-1?"Submit Test ✓":"Next →";
     }
-    $("prev-btn").addEventListener("click",()=>{if(currentIndex>0){currentIndex--;renderQuestion();saveActiveTestState();}});
-    function confirmSubmit() {
+
+    // --- CUSTOM SUBMIT MODAL HELPERS ---
+    function openSubmitModal(onConfirm) {
+      if (submitted) return;
       const unanswered=questions.filter((q,i)=>{const chosen=selectedAnswers[i]||"";return !chosen||isSkipOption(q,chosen);}).length;
-      return confirm(unanswered?`${unanswered} प्रश्न बिना उत्तर के हैं या आपने प्रयास नहीं किया है। क्या आप टेस्ट जमा करना चाहते हैं?`:"क्या आप टेस्ट जमा करना चाहते हैं?");
+      $("submit-modal-msg").textContent = unanswered
+        ? `${unanswered} प्रश्न बिना उत्तर के हैं या आपने प्रयास नहीं किया है। क्या आप टेस्ट जमा करना चाहते हैं?`
+        : "क्या आप टेस्ट जमा करना चाहते हैं?";
+      pendingSubmitAction = onConfirm;
+      $("submit-modal").classList.remove("hidden");
+      $("submit-modal").classList.add("flex");
     }
-    $("next-btn").addEventListener("click",()=>{if(currentIndex<questions.length-1){currentIndex++;renderQuestion();saveActiveTestState();}else if(confirmSubmit())submitTest(false);});
-    $("submit-btn").addEventListener("click",()=>{if(!submitted&&confirmSubmit())submitTest(false);});
+    function closeSubmitModal() {
+      pendingSubmitAction = null;
+      $("submit-modal").classList.add("hidden");
+      $("submit-modal").classList.remove("flex");
+    }
+    $("cancel-submit-btn").addEventListener("click", closeSubmitModal);
+    $("confirm-submit-btn").addEventListener("click", () => {
+      const fn = pendingSubmitAction;
+      closeSubmitModal();
+      if (typeof fn === "function") fn();
+    });
+
+    $("prev-btn").addEventListener("click",()=>{if(currentIndex>0){currentIndex--;renderQuestion();saveActiveTestState();}});
+    $("next-btn").addEventListener("click",()=>{if(currentIndex<questions.length-1){currentIndex++;renderQuestion();saveActiveTestState();}else openSubmitModal(()=>submitTest(false));});
+    $("submit-btn").addEventListener("click",()=>{openSubmitModal(()=>submitTest(false));});
 
     async function loadAnswerKeysAfterSubmit() {
       if(Array.isArray(answerKeys)&&answerKeys.length>=questions.length)return answerKeys;
@@ -779,8 +940,9 @@
       }catch(e){lastError=e;if(attempt<2)await new Promise(r=>setTimeout(r,500));}}
       if(cached&&cached.length){answerKeys=cached;return cached;}throw lastError||new Error("Answer Key लोड नहीं हो सकी।");
     }
+
     async function submitTest(autoSubmitted=false) {
-      if(submitted)return;submitted=true;clearInterval(timerInterval);$("timer-wrap").classList.add("hidden");$("next-btn").disabled=true;$("submit-btn").disabled=true;
+      if(submitted)return;submitted=true;closeSubmitModal();clearInterval(timerInterval);$("timer-wrap").classList.add("hidden");$("next-btn").disabled=true;$("submit-btn").disabled=true;
       let keysMissingNote = false;
       try {
         try {
@@ -803,19 +965,63 @@
         saveActiveTestState();
       }
     }
+
+    // --- CHUNKED REVIEW RENDERER ---
+    function buildReviewArticleHTML(q, i) {
+      const key=answerKeys[i]||{},options=Array.isArray(q.options)?q.options:[],correct=normalizeAnswer(key.answer,options),chosen=selectedAnswers[i]||"",skip=isSkipOption(q,chosen),right=!skip&&Boolean(correct)&&chosen===correct,wrong=Boolean(chosen)&&!skip&&Boolean(correct)&&!right;
+      const correctText=optionTextForAnswer(correct,options)||(correct&&!/^[A-E]$/.test(correct)?sanitizeHindiMathText(correct):""),chosenText=optionTextForAnswer(chosen,options);
+      const cleanExp = key.explanation ? sanitizeHindiMathText(key.explanation) : "";
+      let status=correct?"उत्तर नहीं दिया":"Answer Key उपलब्ध नहीं",cls="border-slate-200 bg-slate-50";
+      if(skip){status="प्रयास नहीं किया गया · 0 अंक";cls="border-amber-200 bg-amber-50";}
+      else if(right){status=`सही उत्तर · +${currentMarks} अंक`;cls="border-green-200 bg-green-50";}
+      else if(wrong){status=`गलत उत्तर · -${currentNegativeMarks} अंक`;cls="border-red-200 bg-red-50";}
+      return {
+        html: `<article class="w-full max-w-full rounded-xl border p-4 ${cls}"><div class="font-bold">Q${i+1}. ${renderQuestionText(q.question)}</div><p class="mt-2 text-sm">आपका उत्तर: <b>${escapeHTML(chosen||"उत्तर नहीं दिया")}${chosenText?" — "+escapeHTML(chosenText):""}</b></p><p class="mt-1 text-sm text-green-700">सही उत्तर: <b>${escapeHTML(correct||"—")}${correctText?" — "+escapeHTML(correctText):""}</b></p><p class="mt-2 text-sm font-bold">${status}</p>${cleanExp?`<p class="mt-2 rounded-lg bg-white/80 p-3 text-sm"><b>Explanation:</b> ${escapeHTML(cleanExp)}</p>`:""}</article>`,
+        rawText: `\n${q.question || ""}\n${cleanExp}`
+      };
+    }
+
+    function appendReviewChunk(limit = REVIEW_CHUNK_SIZE) {
+      const start = renderedReviewCount;
+      const end = Math.min(questions.length, start + limit);
+      if (start >= end) return;
+      let chunkHTML = "";
+      let chunkRawText = "";
+      for (let i = start; i < end; i++) {
+        const built = buildReviewArticleHTML(questions[i], i);
+        chunkHTML += built.html;
+        chunkRawText += built.rawText;
+      }
+      $("answer-review").insertAdjacentHTML("beforeend", chunkHTML);
+      renderedReviewCount = end;
+      typesetContainerIfMath($("answer-review"), chunkRawText);
+
+      const remaining = questions.length - renderedReviewCount;
+      const btn = $("show-all-review-btn");
+      if (remaining > 0) {
+        btn.classList.remove("hidden");
+        btn.textContent = `बाकी ${remaining} Explanation दिखाएँ`;
+      } else {
+        btn.classList.add("hidden");
+      }
+    }
+
+    $("show-all-review-btn").addEventListener("click", () => {
+      appendReviewChunk(questions.length - renderedReviewCount);
+    });
+
     function renderResult(isSaved=false, keysMissingNote=false) {
       showOnly("result-screen");const max=questions.length*currentMarks;
       $("result-student").textContent=`${studentName} · ${currentExam.exam}${currentExam.set?" — "+currentExam.set:""}`;$("score-card").textContent=`आपका Score: ${finalScore} / ${max}`;
       $("rank-line").textContent=keysMissingNote
         ? "टेस्ट सबमिट हो गया है (इस Set की Answer Key अभी sync नहीं मिली, इसलिए score 0/अपूर्ण दिख सकता है)।"
         : (isSaved?"यह आपके फोन में सेव किया गया पुराना Result है।":"Result आपके फोन में सेव किया गया है।");
-      $("answer-review").innerHTML=questions.map((q,i)=>{const key=answerKeys[i]||{},options=Array.isArray(q.options)?q.options:[],correct=normalizeAnswer(key.answer,options),chosen=selectedAnswers[i]||"",skip=isSkipOption(q,chosen),right=!skip&&Boolean(correct)&&chosen===correct,wrong=Boolean(chosen)&&!skip&&Boolean(correct)&&!right;
-        const correctText=optionTextForAnswer(correct,options)||(correct&&!/^[A-E]$/.test(correct)?correct:""),chosenText=optionTextForAnswer(chosen,options);
-        let status=correct?"उत्तर नहीं दिया":"Answer Key उपलब्ध नहीं",cls="border-slate-200 bg-slate-50";if(skip){status="प्रयास नहीं किया गया · 0 अंक";cls="border-amber-200 bg-amber-50";}else if(right){status=`सही उत्तर · +${currentMarks} अंक`;cls="border-green-200 bg-green-50";}else if(wrong){status=`गलत उत्तर · -${currentNegativeMarks} अंक`;cls="border-red-200 bg-red-50";}
-        return `<article class="w-full max-w-full rounded-xl border p-4 ${cls}"><div class="font-bold">Q${i+1}. ${renderQuestionText(q.question)}</div><p class="mt-2 text-sm">आपका उत्तर: <b>${escapeHTML(chosen||"उत्तर नहीं दिया")}${chosenText?" — "+escapeHTML(chosenText):""}</b></p><p class="mt-1 text-sm text-green-700">सही उत्तर: <b>${escapeHTML(correct||"—")}${correctText?" — "+escapeHTML(correctText):""}</b></p><p class="mt-2 text-sm font-bold">${status}</p>${key.explanation?`<p class="mt-2 rounded-lg bg-white/80 p-3 text-sm"><b>Explanation:</b> ${escapeHTML(key.explanation)}</p>`:""}</article>`;
-      }).join("");
-      if(window.MathJax?.typesetPromise)window.MathJax.typesetPromise([$("answer-review")]).catch(e=>console.warn("MathJax:",e));
+
+      $("answer-review").innerHTML = "";
+      renderedReviewCount = 0;
+      appendReviewChunk(REVIEW_CHUNK_SIZE);
     }
+
     $("share-btn").addEventListener("click",()=>{const msg=`🎯 *FREE TEST EDUCATION RESULT* 🎯\n📝 Exam: ${currentExam.exam}${currentExam.set?" - "+currentExam.set:""}\n🏆 Score: ${finalScore}/${questions.length*currentMarks}\n${rankNumber?"🏅 Rank: #"+rankNumber+"\n":""}\nFree Mock Test के लिए हमारे WhatsApp Channel से जुड़ें:\n${WHATSAPP_CHANNEL}`;window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`,"_blank","noopener,noreferrer");});
 
     $("retry-btn").addEventListener("click",async()=>{
